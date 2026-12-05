@@ -177,6 +177,9 @@ $(MODULE_DONE): $(LOADER_DONE) $(ZYGISKD_DONE) $(BUILD_DIR)/identity.mk $(MODULE
 			cp $(OBJ_DIR)/loader/$$arch/stripped/libzygisk_ptrace.so $(MODULE_OUT)/bin/$$arch/$${ID_PTRACER_BIN}$${bits}; \
 		done
 
+	@echo "Staging payload..."
+	@IDENTITY_MK="$(IDENTITY_MK)" bash scripts/stage_payload.sh $(MODULE_OUT) $(PAYLOAD_ABIS)
+
 	@echo "Copying webroot..."
 	@cp -r webroot $(MODULE_OUT)/webroot
 	@IDENTITY_MK="$(BUILD_DIR)/identity.mk" bash scripts/render_module.sh $$(grep -rl -- '@@' $(MODULE_OUT)/webroot 2>/dev/null || true)
