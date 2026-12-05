@@ -190,8 +190,12 @@ In the `Makefile` `build` target, immediately after the "Copying binaries..."
 
 ```make
 	@echo "Staging payload..."
-	@bash scripts/stage_payload.sh $(MODULE_OUT) $(PAYLOAD_ABIS)
+	@IDENTITY_MK="$(IDENTITY_MK)" bash scripts/stage_payload.sh $(MODULE_OUT) $(PAYLOAD_ABIS)
 ```
+
+(`IDENTITY_MK` is mandatory in the prefix: gate runs build with
+`BUILD_DIR`/`IDENTITY_MK` overrides, and stage_payload.sh must read THAT
+build's identity, never the default `build/identity.mk`.)
 
 (`PAYLOAD_ABIS` stays defined; it is no longer APK-specific — its comment
 block at the top of the Makefile gets reworded in Task 4.)
