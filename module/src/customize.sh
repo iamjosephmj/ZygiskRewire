@@ -136,11 +136,51 @@ chmod +x "/data/adb/service.d/${ID_MOD_ID}.sh"
 
 mv "$TMPDIR/sepolicy.rule" "$MODPATH"
 
-# INFO: The manager app's APK is the payload carrier now — the module dir
-#         must hold no runtime binaries. Remove the bin/, lib/, lib64/ and
-#         system/ trees both from this install and as stale leftovers when
-#         upgrading over a Phase 1-3 build that staged them here.
-rm -rf "$MODPATH/bin" "$MODPATH/lib" "$MODPATH/lib64" "$MODPATH/system"
+# INFO: The zip is self-contained (no carrier APK): the runtime payload
+#         (daemon, ptracer, loaders, identity.props) ships inside this zip
+#         and lives in the module dir. Extract it, then verify loudly —
+#         install time is the one place a loud failure is acceptable; the
+#         boot stub stays silent on the same corruption.
+ui_print "- Extracting runtime payload"
+unzip -o "$ZIPFILE" 'payload/*' -x '*.sha256' -d "$MODPATH" >&2
+if [ ! -f "$MODPATH/payload/identity.props" ]; then
+  ui_print "*********************************************************"
+  ui_print "! Runtime payload missing from zip!"
+  ui_print "! This zip may be corrupted, please try downloading again"
+  abort    "*********************************************************"
+fi
+
+PAYLOAD="$MODPATH/payload"
+cd "$PAYLOAD" || abort "! Cannot enter payload dir"
+ID_SEEN=""
+while IFS= read -r line || [ -n "$line" ]; do
+  key="${line%%=*}"
+  value="${line#*=}"
+  case "$key" in
+    id)
+      if [ "$value" != "$ID_MOD_ID" ]; then
+        ui_print "*********************************************************"
+        ui_print "! Payload identity mismatch ($value != $ID_MOD_ID)!"
+        abort    "*********************************************************"
+      fi
+      ID_SEEN=1
+      ;;
+    *.sha256)
+      if ! echo "$value  ${key%.sha256}" | sha256sum -c - >/dev/null 2>&1; then
+        ui_print "*********************************************************"
+        ui_print "! Payload file failed verification: ${key%.sha256}!"
+        ui_print "! This zip may be corrupted, please try downloading again"
+        abort    "*********************************************************"
+      fi
+      ;;
+  esac
+done < identity.props
+if [ -z "$ID_SEEN" ]; then
+  ui_print "*********************************************************"
+  ui_print "! Payload identity.props carries no id!"
+  abort    "*********************************************************"
+fi
+cd "$MODPATH"
 
 mkdir "$MODPATH/webroot"
 
