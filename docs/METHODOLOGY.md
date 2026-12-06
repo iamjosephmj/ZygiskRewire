@@ -4,51 +4,61 @@ ZygiskRewire is a fork of PerformanC/ReZygisk that re-engineers the Zygisk
 implementation for stealth: every build carries a fresh random identity, the
 runtime lives on tmpfs, the loader presents as a system library, third-party
 module libraries load from system overlay paths, and the entire payload ships
-inside the manager app's APK. This document describes the methodologies behind
-each layer.
+inside the module zip. This document describes the methodologies behind each
+layer.
 
 ## 1. Per-build random identity
 
 Every `make release` runs `scripts/gen_identity.sh`, which mints a complete
 identity: module id (`syscfg-<8 hex>`), daemon/ptracer binary names, library
 name, socket names, state-file name, SELinux type, and log tags. The identity
-is rendered into the boot scripts (template tokens), the manager app's payload
-assets, and the C sources (compile-time defines). Two builds share nothing:
-no identifier, path, tag, or string survives from one build to the next, so
-blocklists built from one install cannot match the next.
+is rendered into the boot scripts (template tokens), the `payload/` tree in
+the module zip, and the C sources (compile-time defines). Two builds share
+nothing: no identifier, path, tag, or string survives from one build to the
+next, so blocklists built from one install cannot match the next.
 
 Build artifacts are committed only where they are the deliverable: the module
-zip and the carrier APK ship per release; intermediate outputs (`out/classes`,
-dex objects) are gitignored.
+zip ships per release; build outputs (`build/`) are gitignored.
 
-## 2. Boot-from-APK payload delivery
+## 2. Boot-time payload staging from the module dir
 
-The manager app (`tech.thessemaj.zygiskrewire`) carries the entire payload in
-its APK assets: the daemon, the ptracer, and the loader library, each under
-its identity name, with `identity.props` (id + per-file sha256).
+The module zip carries the entire payload under `payload/`: the daemon, the
+ptracer, and the loader library, each under its per-build name, with
+`identity.props` (id + per-file sha256).
+
+At install, `customize.sh` extracts `payload/` into the module dir and
+verifies it loudly: `identity.props` must be present, its `id` must match the
+module id, and every recorded sha256 must verify — any failure aborts the
+install with a message. Install time is the one place a loud error is
+acceptable; the boot stub stays silent on the same corruption.
 
 At boot, `post-fs-data.sh`:
 
-1. Locates the installed APK by glob (`/data/app/*/*/tech.thessemaj.zygiskrewire*/base.apk`, with a `find` fallback for other layouts).
-2. Extracts the payload into the tmpfs runtime dir `/dev/<MOD_ID>/`.
-3. Verifies every file's sha256 against `identity.props` and requires the `id`
-   key to match the rendered module id — any mismatch or missing id exits
-   silently (fail-safe: no injection, boot continues).
-4. Stages the loader overlay upper from the same tmpfs copy, mounts the
+1. Takes the payload from the module dir (`$MODDIR/payload/`). There is no
+   lookup: if `payload/identity.props` is not there, no payload exists
+   anywhere, and the stub exits without creating a runtime dir.
+2. Verifies every file's sha256 against `identity.props` and requires the `id`
+   key to match the module id in `module.prop` — any mismatch or missing id
+   exits silently (fail-safe: no injection, boot continues).
+3. Copies the verified payload into the tmpfs runtime dir `/dev/<MOD_ID>/`
+   (loaders into `ovl/lib{,64}/`, binaries into `bin/`).
+4. Prepares the loader overlay upper from the same tmpfs copy, mounts the
    directory-scoped overlayfs over `/system/lib{,64}`, and execs the monitor
    from the runtime `bin/`.
 
-The module directory keeps only scripts, `module.prop`, `sepolicy.rule`, and
-the webroot — no binaries ever persist there. Upgrades automatically prune
-stale `syscfg-*` module dirs and their service scripts before they can race
-for the init ptrace.
+The module directory holds the scripts, `module.prop`, `sepolicy.rule`, the
+webroot, and `payload/` — the payload is what persists there, under its
+per-build names; no app-shaped artifact is installed on the device. Upgrades
+automatically prune stale `syscfg-*` module dirs and their service scripts
+before they can race for the init ptrace.
 
 ## 3. Tmpfs runtime, exec-by-fd, wait-then-delete semantics
 
-The runtime dir persists for the whole boot session: the extracted binaries
+The runtime dir persists for the whole boot session: the staged binaries
 are the overlay upper's source and the fd-exec sources, and the kernel wipes
-tmpfs at reboot. Phase 2's wait-then-delete block was removed in Phase 4 when
-the payload moved into the APK (the extracted payload IS the session copy).
+tmpfs at reboot. The payload itself lives in the module dir
+(`$MODDIR/payload/`); the tmpfs runtime tree is the session copy, refreshed
+from the module dir each boot.
 
 ## 4. System-library mimic (the loader)
 
@@ -132,12 +142,13 @@ PackageManager.
   dictionary-invertible).
 - Overlay mount entry in `/proc/mounts` (upperdir leaks the runtime dir name;
   SUSFS-equipped managers can hide it).
-- Package name of the carrier app and the (hidden) manager.
+- Package visibility: this module ships no app, so nothing app-shaped of
+  its own is visible — only the (hidden) root manager.
 
 ## 9. Validation methodology
 
 Every phase lands only after: gate (`scripts/check_identity.sh`) PASS, per-task
 review waves with device evidence, a final whole-branch adversarial review, and
-a full on-device battery (single module, scripts-only module dir, runtime
-persistence, uninstall lifecycle with zero dangling overlays, stealth greps,
-maps headline with RELRO tiers, denylist predicate live).
+a full on-device battery (single module, payload confined to the module dir,
+runtime persistence, uninstall lifecycle with zero dangling overlays, stealth
+greps, maps headline with RELRO tiers, denylist predicate live).

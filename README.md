@@ -24,7 +24,7 @@
 [![Last commit](https://img.shields.io/github/last-commit/iamjosephmj/ZygiskRewire?style=flat-square&color=455A64)](https://github.com/iamjosephmj/ZygiskRewire/commits/main)
 [![Top language](https://img.shields.io/github/languages/top/iamjosephmj/ZygiskRewire?style=flat-square&color=A8B9CC)](#)
 
-**[What it does](#-what-it-does) · [Boot flow](#-how-a-boot-works) · [The mimic](#-the-system-library-mimic) · [Manager app](#-the-manager-app) · [Build](#%EF%B8%8F-build--install) · [Detector surface](#%EF%B8%8F-what-a-determined-detector-can-still-see)**
+**[What it does](#-what-it-does) · [Boot flow](#-how-a-boot-works) · [The mimic](#-the-system-library-mimic) · [Build](#%EF%B8%8F-build--install) · [Detector surface](#%EF%B8%8F-what-a-determined-detector-can-still-see)**
 
 </div>
 
@@ -33,9 +33,9 @@
 > [!IMPORTANT]
 > ZygiskRewire is a stealth re-engineering of Zygisk: every build carries a
 > fresh random identity, the runtime lives on tmpfs, the loader and all
-> third-party module libraries present as system libraries, and the entire
-> payload ships inside the manager app's APK. Nothing about one install —
-> not a name, a path, a tag, or a string — matches the next.
+> third-party module libraries present as system libraries, and the module
+> zip is self-contained: the runtime payload ships inside it. Nothing about
+> one install — not a name, a path, a tag, or a string — matches the next.
 
 ---
 
@@ -47,7 +47,6 @@
 - [🥾 How a boot works](#-how-a-boot-works)
 - [🧬 The system-library mimic](#-the-system-library-mimic)
 - [🕵️ Manager detection, without PackageManager](#%EF%B8%8F-manager-detection-without-packagemanager)
-- [📟 The manager app](#-the-manager-app)
 - [🧪 The validation module](#-the-validation-module)
 - [🛠️ Build & install](#%EF%B8%8F-build--install)
 - [⚠️ What a determined detector can still see](#%EF%B8%8F-what-a-determined-detector-can-still-see)
@@ -66,17 +65,22 @@ names, library names, socket names, SELinux type, log tags. Two builds share
 nothing: an identifier, path, tag, or string from one install never matches
 the next, so blocklists built from one install cannot fingerprint another.
 
-The manager app (`tech.thessemaj.zygiskrewire`) carries the entire payload —
-daemon, ptracer, and loader — in its APK assets. The boot stub locates the
-installed APK, extracts the payload into a tmpfs runtime dir, verifies every
-file's sha256 plus the module id against the build manifest, and refuses
-silently on any mismatch (fail-safe: no injection, boot continues).
+The module zip is self-contained: it carries the entire payload — daemon,
+ptracer, and loader, each under its per-build name — under `payload/`, with
+`identity.props` (module id + per-file sha256). The installer extracts
+`payload/` into the module dir and verifies it loudly, so a missing or
+corrupted payload aborts the install. At boot, the stub stages the payload
+silently from the module dir into a tmpfs runtime dir, after verifying every
+file's sha256 plus the module id against `identity.props` — and refuses
+silently on any mismatch (fail-safe: no injection, boot continues). No app
+ships or gets installed: no app-shaped artifact lands on the device.
 
-The module directory keeps only scripts, `module.prop`, `sepolicy.rule`, and
-the webroot — no binaries ever persist under `/data/adb`.
+The module directory holds the scripts, `module.prop`, `sepolicy.rule`, the
+webroot, and `payload/` — the payload persists there under its per-build
+names, while everything that executes or gets mapped lives on tmpfs.
 
 ```
-flash zip → boot → find APK → sha256 gate → tmpfs → overlay /system/lib → ptrace init → inject zygote
+flash zip → boot → stage payload from module dir → sha256 gate → tmpfs → overlay /system/lib → ptrace init → inject zygote
 ```
 
 ## 🎭 Per-build identity
@@ -90,7 +94,7 @@ next build:
 | Binaries | daemon, ptracer, and loader file names |
 | IPC | daemon + controller socket names, state-file name |
 | Kernel | SELinux type, log tags |
-| Delivery | payload asset names + `identity.props` (id + per-file sha256) |
+| Delivery | payload file names + `identity.props` (id + per-file sha256), shipped inside the zip |
 
 ## 🥾 How a boot works
 
@@ -98,23 +102,22 @@ next build:
 sequenceDiagram
     participant K as Kernel (KSU Next)
     participant S as post-fs-data.sh (stub)
-    participant APK as Manager APK (installed)
-    participant RT as /dev/<id>/ (tmpfs)
+    participant P as Module dir payload/ (/data/adb/modules/(id)/payload/)
+    participant RT as /dev/(id)/ (tmpfs)
     participant O as overlayfs /system/lib{,64}
     participant M as Monitor (injected zygote)
 
     K->>S: run module boot script
-    S->>APK: glob /data/app/*/*/tech.thessemaj.zygiskrewire*/base.apk
-    S->>APK: unzip assets/payload/* into /dev/<id>/
-    S->>S: verify sha256 of every file (identity.props)
+    S->>P: read payload/identity.props (id + per-file sha256)
+    S->>S: verify sha256 of every payload file in place
     S->>S: verify id= matches rendered module id
     Note over S: any mismatch → exit 0 (fail-safe: no injection)
     S->>RT: stage ovl/lib{,64}/ (loader + third-party libs, neutral names)
     S->>O: mount -t overlay (lower=real /system/lib, upper=staged)
-    S->>M: exec bin/<ptracer> monitor (fd-backed, neutral names)
+    S->>M: exec bin/(ptracer) monitor (fd-backed, neutral names)
     M->>M: ptrace-seize init, wait for zygote exec
     M->>M: inject loader + daemon into zygote
-    Note over M: loader mapped from /system/lib64/<lib>
+    Note over M: loader mapped from /system/lib64/(lib)
 ```
 
 After injection, every app forked from the zygote carries the loader and the
@@ -135,7 +138,7 @@ flowchart LR
     end
     subgraph overlayfs on /system/lib64
         L["lower: real /system/lib64"]
-        U["upper: tmpfs /dev/<id>/ovl/lib64"]
+        U["upper: tmpfs /dev/(id)/ovl/lib64"]
     end
     A --- U
     B --- U
@@ -165,14 +168,6 @@ the manager is invisible to PackageManager, and no binder PM call ever
 appears on the wire. Full methodology in
 [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md).
 
-## 📟 The manager app
-
-The carrier app is the manager: a dark terminal HUD (three-page swipe —
-status hero, injection pipeline, module cards) with root-backed status reads
-and start/stop control over the tmpfs runtime. Root is requested only on
-explicit user action; release builds are signed (local keystore with a
-debug-signing fallback).
-
 ## 🧪 The validation module
 
 `module-hello/` contains a complete third-party Zygisk module used to
@@ -186,19 +181,23 @@ ZygiskRewire.
 
 ```sh
 make identity                  # mint this build's random identity
-JAVA_HOME=<jbr> make release   # module zip + paired carrier APKs (auto)
-./gradlew assembleDebug        # (alternative) carrier app only
+make release                   # the module zip alone, payload included
 ```
 
+One artifact per build: the zip carries the runtime payload, so nothing has
+to be built, paired, or installed alongside it.
+
 > [!WARNING]
-> The APK and zip must share one build identity — build them together with
-> `make release`, never mix artifacts from different builds. And two
-> ZygiskRewire modules cannot coexist on one device: uninstall the old module
-> before flashing a new build.
+> Two ZygiskRewire modules cannot coexist on one device: uninstall the old
+> module before flashing a new build.
 
 1. Flash `build/out/SysConfig-*.zip` via your manager.
-2. Install the paired APK from `app/build/outputs/apk/`.
-3. Reboot.
+2. Reboot.
+
+> [!NOTE]
+> Upgrading from an older build: its companion manager app is separate from
+> the module and the installer does not remove it — uninstall it once by
+> hand. No build from this one on ships or needs an app.
 
 ## ⚠️ What a determined detector can still see
 
@@ -211,14 +210,14 @@ recorded, and tracked in [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md):
 | `dl_iterate_phdr` | nothing — the loader is invisible to the solist (by design, see phase-3 spike) |
 | Unknown-system-lib heuristic | opaque names; the mapping is dictionary-invertible |
 | `/proc/mounts` | the overlay entry, whose upperdir leaks the runtime dir name |
-| Package visibility | the carrier app's package name and the (hidden) manager |
+| Package visibility | nothing of this module — it ships no app; only the (hidden) root manager |
 
 ## 📚 Documentation
 
 - [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md) — the full stealth
-  architecture: per-build identity, APK payload delivery, tmpfs runtime,
-  system-library mimic, denylist interaction, manager identification, and
-  the recorded residual surface.
+  architecture: per-build identity, zip-embedded payload delivery, tmpfs
+  runtime, system-library mimic, denylist interaction, manager
+  identification, and the recorded residual surface.
 - [`docs/superpowers/`](docs/superpowers/) — phase specs, plans, and
   research notes from the re-engineering effort.
 
