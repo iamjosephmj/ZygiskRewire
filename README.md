@@ -106,7 +106,7 @@ sequenceDiagram
     participant S as post-fs-data.sh (stub)
     participant P as Module dir payload/ (/data/adb/modules/(id)/payload/)
     participant RT as /dev/(id)/ (tmpfs)
-    participant O as overlayfs /system/lib{,64}
+    participant O as overlayfs on system lib dirs
     participant M as Monitor (ptracer, exec'd from tmpfs)
 
     K->>S: run module boot script
@@ -114,8 +114,8 @@ sequenceDiagram
     S->>S: verify sha256 of every payload file in place
     S->>S: verify id= matches rendered module id
     Note over S: any mismatch → exit 0 (fail-safe: no injection)
-    S->>RT: copy payload binaries into bin/, loaders into ovl/lib{,64}/ (listed files only)
-    S->>RT: stage third-party libs into ovl/lib{,64}/ (neutral names); perms, labels, workdirs
+    S->>RT: copy payload binaries into bin/, loaders into the ovl loader dirs (listed files only)
+    S->>RT: stage third-party libs into the ovl dirs under neutral names, plus perms, labels and workdirs
     S->>M: exec bin/(ptracer) monitor (fd-backed, neutral names)
     M->>M: ptrace-seize init
     M->>O: mount -t overlay (lower=real /system/lib, upper=staged)
