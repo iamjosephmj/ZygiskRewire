@@ -90,7 +90,7 @@ done < identity.props
 #         wipes at reboot.
 cp lib64/* "$TMP_PATH/ovl/lib64/" 2>/dev/null || exit 0
 cp lib/* "$TMP_PATH/ovl/lib/" 2>/dev/null || exit 0
-cp @@DAEMON_BIN@@32 @@DAEMON_BIN@@64 @@PTRACER_BIN@@32 @@PTRACER_BIN@@64 "$TMP_PATH/bin/" || exit 0
+cp @@DAEMON_BIN@@32 @@DAEMON_BIN@@64 @@PTRACER_BIN@@32 @@PTRACER_BIN@@64 "$TMP_PATH/bin/" 2>/dev/null || exit 0
 chmod 755 "$TMP_PATH/bin/"* 2>/dev/null || exit 0
 
 # INFO: Stage third-party module libraries (foreign injected modules living
