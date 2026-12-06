@@ -1,3 +1,4 @@
+import utils from '../utils.js'
 import { whichCurrentPage } from '../navbar.js'
 import { getStrings } from '../pageLoader.js'
 import { exec, toast } from '../../kernelsu.js'
@@ -18,6 +19,28 @@ async function _getMonitorState() {
   } catch {
     return null;
   }
+}
+
+/* INFO: Returns the trace log text, or null when there is nothing to show (no file
+           yet, unreadable, or a failed read). Never throws: the trace is a passive view. */
+async function _readTrace() {
+  const traceCmd = await exec('cat @@TMP_PATH@@/trace.log').catch(() => null)
+  if (traceCmd === null || traceCmd.errno !== 0) return null
+
+  const text = typeof traceCmd.stdout === 'string' ? traceCmd.stdout.trim() : ''
+  return text.length === 0 ? null : text
+}
+
+/* INFO: Renders the log box as plain text (textContent only — the file is never
+           interpreted as markup) with a neutral line when there are no events yet. */
+async function _updateTrace() {
+  const trace_output = document.getElementById('trace_output')
+  if (trace_output === null) return;
+
+  const strings = await getStrings(whichCurrentPage())
+  const trace = await _readTrace()
+
+  trace_output.textContent = trace === null ? strings.traceEmpty : trace
 }
 
 async function _updateDynamicElement() {
@@ -54,10 +77,16 @@ export async function loadOnceView() {
 
 export async function onceViewAfterUpdate() {
   _updateDynamicElement()
+  _updateTrace()
 }
 
 /* INFO: Start/stop controls were removed — the monitor is controlled
    through root-shell commands now. This page is status-only. */
 export async function load() {
-  return;
+  _updateTrace()
+
+  /* INFO: Listeners are wiped on every main-page transition and re-registered here. */
+  utils.addListener(document.getElementById('trace_refresh'), 'click', () => {
+    _updateTrace()
+  })
 }

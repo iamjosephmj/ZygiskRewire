@@ -32,7 +32,10 @@
           "exiting": "جارٍ الخروج",
           "unknown": "غير معروف"
         }
-      }
+      },
+      "traceTitle": "Trace Log",
+      "traceRefresh": "Refresh",
+      "traceEmpty": "No events yet."
     },
     "modules": {
       "title": "الوحدات",

@@ -32,7 +32,10 @@
           "exiting": "Çıkılıyor",
           "unknown": "Bilinmiyor"
         }
-      }
+      },
+      "traceTitle": "Trace Log",
+      "traceRefresh": "Refresh",
+      "traceEmpty": "No events yet."
     },
     "modules": {
       "title": "Modüller",

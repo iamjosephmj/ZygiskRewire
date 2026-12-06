@@ -32,7 +32,10 @@
           "exiting": "正在退出",
           "unknown": "未知"
         }
-      }
+      },
+      "traceTitle": "Trace Log",
+      "traceRefresh": "Refresh",
+      "traceEmpty": "No events yet."
     },
     "modules": {
       "title": "模块",

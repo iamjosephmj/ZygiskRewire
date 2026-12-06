@@ -32,7 +32,10 @@
           "exiting": "Đã Thoát",
           "unknown": "Không Xác Định"
         }
-      }
+      },
+      "traceTitle": "Trace Log",
+      "traceRefresh": "Refresh",
+      "traceEmpty": "No events yet."
     },
     "modules": {
       "title": "Mô Đun",

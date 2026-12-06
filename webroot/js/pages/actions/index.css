@@ -8,3 +8,51 @@
   text-align: center;
   padding: 4px 0;
 }
+
+/* INFO: Trace card header: title on the start, refresh button on the end */
+.trace_header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+/* INFO: Monospace log box with a capped height; scrolls vertically, wraps long lines,
+           and stays selectable so the log can be copied out */
+.trace_output {
+  margin: 8px 0 0 0;
+  padding: 10px 12px;
+  max-height: 40vh;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--background);
+  color: var(--font);
+  /* INFO: Explicit: the global `*` rule would otherwise paint it in the body font */
+  font-family: monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+/* INFO: The only button on the page: the idle switch colour, the enabled one while pressed */
+.trace_button {
+  flex-shrink: 0;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--button);
+  color: var(--font);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform 0.05s ease-in-out, background-color 0.2s, color 0.2s;
+}
+
+.trace_button:active {
+  transform: scale(96%);
+  background: var(--button-enabled);
+  color: var(--on-accent);
+}

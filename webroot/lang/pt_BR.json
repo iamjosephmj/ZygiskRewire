@@ -32,7 +32,10 @@
           "exiting": "Desligando",
           "unknown": "Desconhecido"
         }
-      }
+      },
+      "traceTitle": "Trace Log",
+      "traceRefresh": "Refresh",
+      "traceEmpty": "No events yet."
     },
     "modules": {
       "title": "Módulos",
