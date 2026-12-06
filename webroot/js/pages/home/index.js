@@ -109,6 +109,9 @@ async function _updateDynamicElement(ModState, strings) {
   stateModel.expectedWorking = 0
   stateModel.actuallyWorking = 0
 
+  /* INFO: A previous run may have hidden the section; show it again before filling the rows */
+  zygote_section.style.display = ''
+
   zygoteRows.forEach((entry) => {
     /* INFO: An absent bit means "not expected": the row stays hidden */
     if (zygotes === null || zygotes[entry.bit] === undefined) return
@@ -119,6 +122,8 @@ async function _updateDynamicElement(ModState, strings) {
     const status = document.getElementById(entry.status)
     const icon = document.getElementById(entry.icon)
 
+    /* INFO: The markup starts with the hidden attribute; drop it with the inline hide */
+    row.hidden = false
     row.style.display = ''
 
     switch (String(zygotes[entry.bit])) {

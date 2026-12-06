@@ -33,18 +33,18 @@
       <div class="dimc row_value" id="root_impl">{{unknown}}</div>
     </div>
 
-    <!-- INFO: Zygote rows only appear once the state file reports them -->
+    <!-- INFO: Zygote rows only appear once the state file reports them (home/index.js removes hidden) -->
     <div id="zygote_section" class="dimc">
       <div class="dimc section_title">Zygotes</div>
 
-      <div id="zygote32" class="dimc row">
+      <div id="zygote32" class="dimc row" hidden>
         <div class="dimc row_label">Zygote32</div>
         <div class="dimc row_value status_line">
           <div id="zygote32_icon" class="status_dot status_unknown"></div>
           <div class="dimc desc" id="zygote32_status">{{unknown}}</div>
         </div>
       </div>
-      <div id="zygote64" class="dimc row">
+      <div id="zygote64" class="dimc row" hidden>
         <div class="dimc row_label">Zygote64</div>
         <div class="dimc row_value status_line">
           <div id="zygote64_icon" class="status_dot status_unknown"></div>

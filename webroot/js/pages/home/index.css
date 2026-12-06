@@ -26,6 +26,11 @@
   border-top: 1px solid var(--border);
 }
 
+/* INFO: .row sets display, which would override the default hidden rendering */
+.row[hidden] {
+  display: none;
+}
+
 .row_label {
   color: var(--desc);
   flex-shrink: 0;

@@ -12,6 +12,12 @@
   min-width: 0;
 }
 
+/* INFO: The language and theme rows are plain tap targets (no switch inside) */
+#lang_page_toggle,
+#theme_page_toggle {
+  cursor: pointer;
+}
+
 /* INFO: Credit row: one link under the card title */
 .credit_row {
   margin-top: 4px;
