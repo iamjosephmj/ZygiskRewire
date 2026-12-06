@@ -14,6 +14,7 @@
 #include "constants.h"
 #include "root_impl/common.h"
 #include "utils.h"
+#include "trace.h"
 
 struct Module {
   char *name;
@@ -272,6 +273,11 @@ static int spawn_companion(char *restrict name, int lib_fd) {
 
 /* WARNING: Dynamic memory based */
 void daemon_start(void) {
+  /* INFO: Best-effort event trace shared with the monitor. A NULL path disables it. */
+  trace_init(TMP_PATH "/trace.log");
+
+  trace_log("daemon%s started", LP_SELECT("32", "64"));
+
   /* INFO: When implementation is None or Multiple, it won't set the values
             for the context, causing it to have garbage values. In response
             to that, "= { 0 }" is used to ensure that the values are clean. */
@@ -285,6 +291,8 @@ void daemon_start(void) {
     else msg = "Unsupported environment: Multiple root implementations found";
 
     LOGE("%s", msg);
+
+    trace_log("daemon error: %s", msg);
 
     size_t err_len = strlen(msg) + 1;
 
@@ -345,6 +353,8 @@ void daemon_start(void) {
   if (socket_fd == -1) {
     LOGE("Failed creating daemon socket");
 
+    trace_log("daemon error: socket creation failed");
+
     free_modules(&context);
 
     root_impl_cleanup();
@@ -361,6 +371,8 @@ void daemon_start(void) {
     if (client_fd == -1) {
       LOGE("accept: %s", strerror(errno));
 
+      trace_log("daemon error: accept failed, exiting");
+
       break;
     }
 
@@ -369,11 +381,15 @@ void daemon_start(void) {
     if (len == -1) {
       LOGE("read: %s", strerror(errno));
 
+      trace_log("daemon error: client read failed, exiting");
+
       close(client_fd);
 
       break;
     } else if (len == 0) {
       LOGI("Client disconnected");
+
+      trace_log("daemon: client disconnected, exiting");
 
       close(client_fd);
 
@@ -384,6 +400,9 @@ void daemon_start(void) {
 
     switch (action) {
       case ZygoteInjected: {
+        /* INFO: The loader inside the freshly started zygote announces its injection here. */
+        trace_log("zygote%s connected", LP_SELECT("32", "64"));
+
         struct rzd_msg_header hdr = {
           .cmd = ZYGOTE_INJECTED,
           .len = 0
@@ -462,6 +481,30 @@ void daemon_start(void) {
             break;
           }
         }
+
+        /* INFO: One specialization request per app process start. The daemon does
+                  not know which modules the loader keeps for that process, so its
+                  own module list is what gets logged. Package names and module
+                  ids only: no paths. */
+        char trace_process[PROCESS_NAME_MAX_LEN];
+        memcpy(trace_process, process, sizeof(trace_process));
+        trace_process[sizeof(trace_process) - 1] = '\0';
+
+        char modules_list[256];
+        size_t used = (size_t)snprintf(modules_list, sizeof(modules_list), "%s", "none");
+        if (context.len > 0) {
+          used = 0;
+          modules_list[0] = '\0';
+
+          for (size_t i = 0; i < context.len && used < sizeof(modules_list); i++) {
+            int written = snprintf(modules_list + used, sizeof(modules_list) - used, "%s%s", (used == 0) ? "" : ", ", context.modules[i].name);
+            if (written < 0) break;
+
+            used += (size_t)written;
+          }
+        }
+
+        trace_log("app %s (uid %u): injected modules [%s]", trace_process, uid, modules_list);
 
         ret = write_uint32_t(client_fd, flags);
         ASSURE_SIZE_WRITE("GetProcessFlags", "flags", ret, sizeof(flags), break);
@@ -594,6 +637,8 @@ void daemon_start(void) {
           if (!check_unix_socket(module->companion, false)) {
             LOGE(" - Companion for module \"%s\" crashed", module->name);
 
+            trace_log("companion for %s crashed", module->name);
+
             close(module->companion);
             module->companion = -1;
           }
@@ -604,10 +649,16 @@ void daemon_start(void) {
 
           if (module->companion >= 0) {
             LOGI(" - Spawned companion for \"%s\": %d", module->name, module->companion);
+
+            trace_log("companion spawned for %s", module->name);
           } else if (module->companion == -2) {
             LOGE(" - No companion spawned for \"%s\" because it has no entry.", module->name);
+
+            trace_log("companion spawn skipped for %s: no entry", module->name);
           } else {
             LOGE(" - Failed to spawn companion for \"%s\": %s", module->name, strerror(errno));
+
+            trace_log("companion spawn failed for %s", module->name);
           }
         }
 
@@ -623,14 +674,20 @@ void daemon_start(void) {
           if (write_fd(module->companion, client_fd) == -1) {
             LOGE(" - Failed to send companion fd socket of module \"%s\"", module->name);
 
+            trace_log("companion connection for %s failed", module->name);
+
             ret = write_uint8_t(client_fd, 0);
             ASSURE_SIZE_WRITE("RequestCompanionSocket", "response", ret, sizeof(uint8_t), break);
 
             close(module->companion);
             module->companion = -1;
+          } else {
+            trace_log("companion connected for %s", module->name);
           }
         } else {
           LOGE(" - Failed to spawn companion for module \"%s\"", module->name);
+
+          trace_log("companion unavailable for %s", module->name);
 
           ret = write_uint8_t(client_fd, 0);
           ASSURE_SIZE_WRITE("RequestCompanionSocket", "response", ret, sizeof(uint8_t), break);
@@ -693,6 +750,8 @@ void daemon_start(void) {
         int ns_fd = save_mns_fd(pid, (enum MountNamespaceState)mns_state, impl);
         if (ns_fd == -1) {
           LOGE("Failed to save mount namespace fd for pid %d: %s", pid, strerror(errno));
+
+          trace_log("daemon error: mount namespace save failed for pid %d", (int)pid);
 
           ret = write_uint32_t(client_fd, (uint32_t)0);
           ASSURE_SIZE_WRITE("UpdateMountNamespace", "ns_fd", ret, sizeof(ns_fd), break);

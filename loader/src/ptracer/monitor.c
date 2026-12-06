@@ -17,6 +17,7 @@
 
 #include "monitor.h"
 #include "overlay_mount.h"
+#include "trace.h"
 
 #ifndef SOCKET_NAME
 #error "SOCKET_NAME must come from IDENTITY_CFLAGS"
@@ -238,12 +239,16 @@ void daemon_listener_callback() {
           LOGI("Continue tracing init");
 
           tracing_state = TRACING;
+
+          trace_log("monitor resumed");
         } else if (tracing_state == STOPPED) {
           LOGI("Start tracing init");
 
           ptrace(PTRACE_SEIZE, 1, 0, PTRACE_O_TRACEFORK);
 
           tracing_state = TRACING;
+
+          trace_log("monitor re-attached to init");
         }
 
         update_status(NULL);
@@ -257,6 +262,8 @@ void daemon_listener_callback() {
           tracing_state = STOPPING;
           monitor_stop_reason = "user requested";
 
+          trace_log("monitor stopping: %s", monitor_stop_reason);
+
           ptrace(PTRACE_INTERRUPT, 1, 0, 0);
           update_status(NULL);
         }
@@ -269,6 +276,8 @@ void daemon_listener_callback() {
         tracing_state = EXITING;
         monitor_stop_reason = "user requested";
 
+        trace_log("monitor exiting: %s", monitor_stop_reason);
+
         update_status(NULL);
         monitor_events_stop();
 
@@ -277,6 +286,8 @@ void daemon_listener_callback() {
       case ZYGOTE64_INJECTED:
       case ZYGOTE32_INJECTED: {
         LOGI("Received Zygote%s injected command", msg->cmd == ZYGOTE64_INJECTED ? "64" : "32");
+
+        trace_log("zygote%s injected", msg->cmd == ZYGOTE64_INJECTED ? "64" : "32");
 
         struct daemon_status *status = msg->cmd == ZYGOTE64_INJECTED ? &status64 : &status32;
         status->zygote_injected = true;
@@ -552,6 +563,7 @@ static bool ensure_daemon_created(bool is_64bit) {
                                                                   \
     LOGW("daemon" #abi " pid %d exited: %s", pid, status_str);    \
     status##abi.daemon_running = false;                           \
+    trace_log("daemon" #abi " exited: %s", status_str);           \
                                                                   \
     if (!status##abi.daemon_error_info) {                         \
       status##abi.daemon_error_info = strdup(status_str);         \
@@ -580,6 +592,7 @@ static bool ensure_daemon_created(bool is_64bit) {
                                                                       \
       tracing_state = STOPPING;                                       \
       monitor_stop_reason = "Zygote crashed";                         \
+      trace_log("monitor stopping: %s", monitor_stop_reason);        \
       ptrace(PTRACE_INTERRUPT, 1, 0, 0);                              \
                                                                       \
       break;                                                          \
@@ -590,6 +603,7 @@ static bool ensure_daemon_created(bool is_64bit) {
                                                                       \
       tracing_state = STOPPING;                                       \
       monitor_stop_reason = "daemon not running";                  \
+      trace_log("monitor stopping: %s", monitor_stop_reason);        \
       ptrace(PTRACE_INTERRUPT, 1, 0, 0);                              \
                                                                       \
       break;                                                          \
@@ -610,6 +624,7 @@ static bool ensure_daemon_created(bool is_64bit) {
                                                                    \
       tracing_state = STOPPING;                                    \
       monitor_stop_reason = "Zygote crashed";                      \
+      trace_log("monitor stopping: %s (tango)", monitor_stop_reason);   \
       ptrace(PTRACE_INTERRUPT, 1, 0, 0);                           \
                                                                    \
       break;                                                       \
@@ -620,6 +635,7 @@ static bool ensure_daemon_created(bool is_64bit) {
                                                                    \
       tracing_state = STOPPING;                                    \
       monitor_stop_reason = "daemon not running";               \
+      trace_log("monitor stopping: %s (tango)", monitor_stop_reason);   \
       ptrace(PTRACE_INTERRUPT, 1, 0, 0);                           \
                                                                    \
       break;                                                       \
@@ -645,8 +661,13 @@ static bool claim_init_tracer() {
       LOGW("Another process is already tracing init");
 
       update_status("❌ Multiple instances functioning");
+
+      trace_log("another monitor is already tracing init, exiting");
     } else {
+      int err = errno;
       PLOGE("failed to seize init");
+
+      trace_log("failed to seize init (errno %d), exiting", err);
     }
 
     return false;
@@ -721,6 +742,8 @@ void sigchld_listener_callback() {
           tracing_state = STOPPED;
 
           LOGI("Stopped tracing init");
+
+          trace_log("monitor stopped");
 
           continue;
         }
@@ -812,6 +835,9 @@ void sigchld_listener_callback() {
 
             if (tracer != NULL) {
               LOGD("Stopping %d (program: %s, tracer: %s, tango: %s)", pid, program, tracer, is_tango ? "yes" : "no");
+
+              /* INFO: An app_process just exec'd: the zygote start the tracer is spawned for. */
+              trace_log("zygote%s exec (pid %d), injecting", is_tango ? "32 (tango)" : (tracer_fd == fd_tracer[1] ? "64" : "32"), pid);
 
               kill(pid, SIGSTOP);
               ptrace(PTRACE_CONT, pid, 0, 0);
@@ -1085,9 +1111,14 @@ static bool prepare_environment() {
 void init_monitor() {
   LOGI("Monitor %s", ZKSU_VERSION);
 
+  trace_init(TMP_PATH "/trace.log");
+
   if (!prepare_environment()) exit(1);
 
   if (!claim_init_tracer()) exit(1);
+
+  /* INFO: First event of the boot: written before any state file update. */
+  trace_log("monitor started");
 
   /* INFO: Open every binary up front so all later execs can go through
              /proc/self/fd. Missing 32-bit binaries on a 64-bit-only device
@@ -1158,6 +1189,8 @@ void init_monitor() {
   }
 
   LOGI("Terminating monitor");
+
+  trace_log("monitor terminated");
 }
 
 int send_control_command(enum daemon_command cmd) {
