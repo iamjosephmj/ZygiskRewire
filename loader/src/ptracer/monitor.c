@@ -447,24 +447,37 @@ void daemon_listener_stop() {
 
 #define MAX_RETRY_COUNT 5
 
-#define CREATE_ZYGOTE_START_COUNTER(abi)             \
-  struct timespec last_zygote##abi = {               \
-    .tv_sec = 0,                                     \
-    .tv_nsec = 0                                     \
-  };                                                 \
-                                                     \
-  int count_zygote ## abi = 0;                       \
-  bool should_stop_inject ## abi() {                 \
-    struct timespec now = {};                        \
-    clock_gettime(CLOCK_MONOTONIC, &now);            \
-    if (now.tv_sec - last_zygote ## abi.tv_sec < 30) \
-      count_zygote ## abi++;                         \
-    else                                             \
-      count_zygote ## abi = 0;                       \
-                                                     \
-    last_zygote##abi = now;                          \
-                                                     \
-    return count_zygote##abi >= MAX_RETRY_COUNT;     \
+/* INFO: Two signals per bitness (split from the former overloaded exec counter):
+           - zygote_seen: an app_process of this bitness already exec'd this
+             boot; gates --restart for the companion (not the first zygote).
+           - zygote_restart_count: counts only GENUINE restarts, i.e. an exec
+             while the previously tracked zygote process is gone. Secondary
+             app_process starts that leave it alive (webview zygote, services)
+             are still injected but do not count. A missed count fails open:
+             the monitor keeps injecting rather than going inert. */
+#define CREATE_ZYGOTE_START_COUNTER(abi)                                                              \
+  struct timespec last_restart ## abi = {                                                             \
+    .tv_sec = 0,                                                                                      \
+    .tv_nsec = 0                                                                                      \
+  };                                                                                                  \
+                                                                                                      \
+  pid_t last_zygote_pid ## abi = 0;                                                                   \
+  int zygote_restart_count ## abi = 0;                                                                \
+  bool zygote_seen ## abi = false;                                                                    \
+  bool should_stop_inject ## abi() {                                                                  \
+    return zygote_restart_count ## abi >= MAX_RETRY_COUNT;                                            \
+  }                                                                                                   \
+  void note_zygote_exec ## abi(pid_t pid) {                                                           \
+    if (last_zygote_pid ## abi != 0 && kill(last_zygote_pid ## abi, 0) != 0) {                        \
+      struct timespec now = {};                                                                       \
+      clock_gettime(CLOCK_MONOTONIC, &now);                                                           \
+      if (now.tv_sec - last_restart ## abi.tv_sec < 30)                                               \
+        zygote_restart_count ## abi++;                                                                \
+      else                                                                                            \
+        zygote_restart_count ## abi = 0;                                                              \
+      last_restart ## abi = now;                                                                      \
+    }                                                                                                 \
+    last_zygote_pid ## abi = pid;                                                                     \
   }
 
 CREATE_ZYGOTE_START_COUNTER(64)
@@ -587,6 +600,12 @@ static bool ensure_daemon_created(bool is_64bit) {
     tracer_fd = fd_tracer[is_64];                                     \
     is_tango = false;                                                 \
                                                                       \
+    /* INFO: Snapshot before this exec's updates: companions restart  \
+              only when a zygote of this bitness was seen before. */  \
+    restart_companions = zygote_seen ## abi;                          \
+    zygote_seen ## abi = true;                                        \
+    note_zygote_exec ## abi(pid);                                     \
+                                                                      \
     if (should_stop_inject ## abi()) {                                \
       LOGW("Zygote" # abi " restart too much times, stop injecting"); \
                                                                       \
@@ -618,6 +637,12 @@ static bool ensure_daemon_created(bool is_64bit) {
     tracer = "./bin/" PTRACER_BIN "32";                              \
     tracer_fd = fd_tracer[0];                                      \
     is_tango = true;                                               \
+                                                                   \
+    /* INFO: Tango is the 32-bit zygote stand-in: same restart    \
+              bookkeeping and companion gating as app_process32. */\
+    restart_companions = zygote_seen32;                            \
+    zygote_seen32 = true;                                          \
+    note_zygote_exec32(pid);                                       \
                                                                    \
     if (should_stop_inject32()) {                                  \
       LOGW("Tango restart too many times, stop injecting");        \
@@ -821,6 +846,7 @@ void sigchld_listener_callback() {
           const char *tracer = NULL;
           int tracer_fd = -1;
           bool is_tango = false;
+          bool restart_companions = false;
 
           do {
             if (tracing_state != TRACING) {
@@ -862,8 +888,9 @@ void sigchld_listener_callback() {
 
                   LOGI("exec tracer command: %s trace %s --restart%s", tracer, pid_str, is_tango ? " --tango" : "");
 
-                  /* INFO: Only restart companions if it's not the first time */
-                  if ((strcmp(program, APP_PROCESS_64) == 0 && count_zygote64 > 1) || ((strcmp(program, APP_PROCESS_32) == 0 || is_tango) && count_zygote32 > 1)) {
+                  /* INFO: Only restart companions if it's not the first time
+                            (zygote_seen, snapshotted before this exec's updates) */
+                  if (restart_companions) {
                     if (is_tango) {
                       char *argv[] = { PTRACER_BIN "32", "trace", pid_str, "--restart", "--tango", NULL };
 
