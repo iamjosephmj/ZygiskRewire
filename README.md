@@ -241,11 +241,6 @@ to be built, paired, or installed alongside it.
 1. Flash `build/out/SysConfig-*.zip` via your manager.
 2. Reboot.
 
-> [!NOTE]
-> Upgrading from an older build: its companion manager app is separate from
-> the module and the installer does not remove it — uninstall it once by
-> hand. No build from this one on ships or needs an app.
-
 ## ⚠️ What a determined detector can still see
 
 Stealth is engineering, not magic. The residual surface is accepted,
