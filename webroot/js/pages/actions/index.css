@@ -16,7 +16,7 @@
   display: flex;
 }
 
-/* INFO: Neutral notice — control actions moved to the manager app */
+/* INFO: Neutral notice — control actions are done through root-shell commands */
 .manager_notice {
   color: var(--desc);
   font-size: 0.95em;

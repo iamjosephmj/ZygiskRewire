@@ -4,7 +4,7 @@ import { exec, toast } from '../../kernelsu.js'
 
 async function _getMonitorState() {
   /* INFO: Deliberately uses unqualified `cat` so this status-only page
-     carries no binary path references; the manager app owns all control. */
+     carries no binary path references; control is done from a root shell. */
   const stateCmd = await exec('cat @@TMP_PATH@@/@@STATE_NAME@@')
   if (stateCmd.errno !== 0) {
     toast('Error getting state!')
@@ -49,7 +49,7 @@ export async function onceViewAfterUpdate() {
 }
 
 /* INFO: Start/stop controls were removed — the monitor is controlled
-   through the manager app now. This page is status-only. */
+   through root-shell commands now. This page is status-only. */
 export async function load() {
   return;
 }
