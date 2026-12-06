@@ -36,35 +36,17 @@ export TMP_PATH=@@TMP_PATH@@
 #         so that it never duplicates the module status in there.
 cp "$MODDIR/module.prop.bak" "$MODDIR/module.prop"
 
-# INFO: The module directory carries no binaries anymore — the manager app's
-#         installed APK is the payload carrier (Phase 4). If the app is not
-#         installed there is no payload anywhere: bail out before creating
+# INFO: The zip is self-contained: the module dir carries the runtime
+#         payload under payload/ (staged by customize.sh at install). If it
+#         is missing there is no payload anywhere: bail out before creating
 #         anything (no runtime dir, no injection this boot — boot continues
 #         normally). No identifying output on any failure path.
-# INFO: Android 11+ nests the installed package under TWO random directory
-#         levels (/data/app/~~rnd==/<pkg>-rnd==/base.apk) and sh globs do not
-#         cross '/', so the glob needs both levels. The find fallback uses
-#         -maxdepth 3, which covers exactly that two-level layout; a
-#         hypothetical three-deep layout would need -maxdepth 4.
-APK=$(ls /data/app/*/*/tech.thessemaj.zygiskrewire*/base.apk 2>/dev/null | head -1)
-if [ ! -f "$APK" ]; then
-  APK=$(find /data/app -maxdepth 3 -name base.apk -path '*tech.thessemaj.zygiskrewire*' 2>/dev/null | head -1)
-fi
-if [ ! -f "$APK" ]; then
-  exit 0
-fi
+PAYLOAD="$MODDIR/payload"
+[ -f "$PAYLOAD/identity.props" ] || exit 0
 
 rm -rf "$TMP_PATH"
 mkdir -p "$TMP_PATH/bin" "$TMP_PATH/ovl/lib64" "$TMP_PATH/ovl/lib"
 chmod 700 "$TMP_PATH"
-
-# INFO: Extract the payload PRESERVING the lib/ + lib64/ loader subdirs (no
-#         -j for those entries): both loaders share one installed name, the
-#         subdirectory IS the bitness. The daemon/ptracer binaries are flat
-#         assets and land beside them together with identity.props.
-unzip -o "$APK" 'assets/payload/*' -d "$TMP_PATH" >/dev/null 2>&1 || exit 0
-PAYLOAD="$TMP_PATH/assets/payload"
-[ -f "$PAYLOAD/identity.props" ] || exit 0
 
 # INFO: Fail-safe verification. identity.props is STRICT key=value split on
 #         '=' (no spaces). The sha256 keys carry the payload-relative path, so
@@ -100,13 +82,13 @@ done < identity.props
 
 # INFO: Stage the verified payload. Binaries land flat in bin/ under their
 #         installed names (the monitor re-execs ./bin/... from $TMP_PATH as
-#         its cwd); the loaders become the overlay upper tree. This tree
-#         persists on the tmpfs runtime dir for the whole session — it is the
-#         exec source AND the overlay upper source, and tmpfs wipes at reboot,
-#         which replaces the Phase 2 wait-then-delete block entirely.
-mv lib64/* "$TMP_PATH/ovl/lib64/" 2>/dev/null || exit 0
-mv lib/* "$TMP_PATH/ovl/lib/" 2>/dev/null || exit 0
-mv @@DAEMON_BIN@@32 @@DAEMON_BIN@@64 @@PTRACER_BIN@@32 @@PTRACER_BIN@@64 "$TMP_PATH/bin/" || exit 0
+#         its cwd); the loaders become the overlay upper tree. COPIES, not
+#         moves: the module-dir payload is the persistent install; the
+#         tmpfs runtime tree is the exec/overlay source for this session and
+#         wipes at reboot.
+cp lib64/* "$TMP_PATH/ovl/lib64/" 2>/dev/null || exit 0
+cp lib/* "$TMP_PATH/ovl/lib/" 2>/dev/null || exit 0
+cp @@DAEMON_BIN@@32 @@DAEMON_BIN@@64 @@PTRACER_BIN@@32 @@PTRACER_BIN@@64 "$TMP_PATH/bin/" || exit 0
 chmod 755 "$TMP_PATH/bin/"* 2>/dev/null || exit 0
 
 # INFO: Stage third-party module libraries (foreign injected modules living
@@ -175,7 +157,6 @@ stage_module_libs() {
 stage_module_libs "$SELF_ID"
 
 cd "$TMP_PATH"
-rm -rf "$TMP_PATH/assets"
 
 # INFO: The monitor mounts the /system/lib{,64} overlays itself (transient
 #         scaffold: mounted before zygote, unmounted once every loader has
