@@ -153,9 +153,11 @@ a {
   font-weight: 600;
 }
 
+/* INFO: The credit name is a tap target (preloader.js opens its credit-link) */
 .credit_link {
   color: var(--accent);
   font-size: 14px;
+  cursor: pointer;
 }
 
 /* Animation KeyFrames */
