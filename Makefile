@@ -14,30 +14,11 @@ ZKSU_VERSION = 1.0
 ZIP_NAME = $(MODULE_NAME)-$(VER_NAME)-$(VER_CODE)-$(COMMIT_HASH)-$(BUILD_TYPE).zip
 ZIP_FILE = $(ZIP_DIR)/$(ZIP_NAME)
 
-# Payload export (Phase 4): the manager app's assets carry the built binaries.
-# The asset names are keyed by bitness (32/64 suffixes, lib/ + lib64/ loader
-# subdirs), so exactly one ABI per bitness is exported — the arm pair by
-# default; override for an x86-family payload: make app-payload
-# PAYLOAD_ABIS="x86_64 x86".
+# Payload staging (payload/ inside the module zip): the asset names are keyed
+# by bitness (32/64 suffixes, lib/ + lib64/ loader subdirs), so exactly one
+# ABI per bitness is staged — the arm pair by default; override for an
+# x86-family payload: make release PAYLOAD_ABIS="x86_64 x86".
 PAYLOAD_ABIS ?= arm64-v8a armeabi-v7a
-PAYLOAD_PROPS = $(ROOT_DIR)/app/src/main/assets/payload/identity.props
-
-# Payload wiring applies only to the primary build dir: gate runs (and any
-# other BUILD_DIR override) build throwaway identities and must not clobber
-# the committed payload assets.
-PAYLOAD_GOAL = $(if $(filter $(CURDIR)/build,$(BUILD_DIR)),$(PAYLOAD_PROPS))
-
-# The carrier APK is chained onto `make release` so ONE command always yields
-# a PAIRED zip+APK: a separate gradlew run would otherwise leave the APK's
-# embedded payload under a previous identity, and the boot stub's id
-# verification would (correctly) refuse the mismatched pair.
-# It runs as a SERIAL recipe line of `release:` — deliberately NOT a parallel
-# goal — because a `carrier-apk` goal in the same $(MAKE) invocation races the
-# module build under `make -j` (gradle could embed the OLD identity against a
-# NEW zip). A recipe line after the inner $(MAKE) is guaranteed to start only
-# after the payload export has completed, serial or parallel. Gate runs and
-# any BUILD_DIR override skip it — they must not touch the shared app outputs.
-CARRIER_APK = $(if $(filter $(CURDIR)/build,$(BUILD_DIR)),yes,no)
 
 ifeq ($(TERMUX_VERSION),)
 	ADB_CMD := adb push $(ZIP_FILE) /data/local/tmp && adb shell 
@@ -58,13 +39,13 @@ LOADER_INPUTS = common.mk $(IDENTITY_MK) loader/Makefile \
 ZYGISKD_INPUTS = common.mk $(IDENTITY_MK) zygiskd/Makefile \
         $(shell find zygiskd/src -type f | sort)
 
-MODULE_INPUTS = scripts/sign.py \
+MODULE_INPUTS = scripts/sign.py scripts/stage_payload.sh \
         $(shell find module/src -type f | sort) \
         $(shell find webroot -type f | sort) \
         $(wildcard module/private_key module/public_key)
 
 .PHONY: debug release build clean                                         \
-        identity app-payload                                              \
+        identity                                                          \
         installKsu installMagisk installAPatch                            \
         installKsuAndReboot installMagiskAndReboot installAPatchAndReboot \
         analyzer
@@ -83,30 +64,7 @@ debug:
 
 release:
 	$(ROOT_DIR)/scripts/gen_identity.sh $(BUILD_DIR)
-	$(MAKE) BUILD_TYPE=release BUILD_DIR=$(BUILD_DIR) build $(PAYLOAD_GOAL)
-# INFO: Serial tail (see the CARRIER_APK note): gradle must see the FRESH
-#         payload, so it may only start after the inner $(MAKE) — and thus the
-#         payload export — has fully returned. Gradle failure is tolerated:
-#         the module zip stays complete and usable, but the APK is then STALE
-#         — print a loud neutral warning instead of failing the build.
-	@if [ "$(CARRIER_APK)" = "yes" ]; then \
-	  if ./gradlew assembleDebug assembleRelease; then \
-	    echo "Paired carrier APK built: app/build/outputs/apk/debug/app-debug.apk + app/build/outputs/apk/release/app-release.apk (same identity as $(ZIP_DIR)/$(MODULE_NAME)-$(VER_NAME)-$(VER_CODE)-$(COMMIT_HASH)-release.zip)"; \
-	  else \
-	    echo "WARNING: carrier APK build FAILED — any APK under app/build/outputs/ is STALE and its payload identity does NOT match $(ZIP_DIR)/$(MODULE_NAME)-$(VER_NAME)-$(VER_CODE)-$(COMMIT_HASH)-release.zip; rebuild with ./gradlew assembleDebug assembleRelease before installing the pair"; \
-	  fi; \
-	fi
-
-# Export the release module build into the app's payload assets on demand.
-app-payload:
-	$(MAKE) BUILD_TYPE=release BUILD_DIR=$(BUILD_DIR) $(PAYLOAD_GOAL)
-
-# Runs after the module staging is complete; the exporter rewrites the whole
-# payload tree (including this props file) under the current identity.
-ifeq ($(CURDIR)/build,$(BUILD_DIR))
-$(PAYLOAD_PROPS): $(MODULE_DONE) scripts/export_payload.sh
-	@bash scripts/export_payload.sh $(BUILD_DIR) $(PAYLOAD_ABIS)
-endif
+	$(MAKE) BUILD_TYPE=release BUILD_DIR=$(BUILD_DIR) build
 
 all: debug release
 
@@ -162,10 +120,11 @@ $(MODULE_DONE): $(LOADER_DONE) $(ZYGISKD_DONE) $(BUILD_DIR)/identity.mk $(MODULE
 	@cp module/identity.env $(MODULE_OUT)/identity.env
 
 	@echo "Copying binaries..."
-# INFO: The staged bin/ + lib/ trees are kept for export_payload.sh and the
-#         machikado signatures (scripts/sign.py read them from the staging
-#         dir); the distributed zip EXCLUDES them — Phase 4 carries the
-#         runtime payload in the manager app's APK assets instead.
+# INFO: The staged bin/ + lib/ trees feed scripts/stage_payload.sh (payload/
+#         below is copied out of them) and the machikado signatures
+#         (scripts/sign.py read them from the staging dir); the distributed
+#         zip EXCLUDES both trees and ships the runtime payload as payload/
+#         inside the module zip instead.
 	@ID_DAEMON_BIN=$$(sed -n 's/^ID_DAEMON_BIN := //p' $(BUILD_DIR)/identity.mk);  \
 		ID_PTRACER_BIN=$$(sed -n 's/^ID_PTRACER_BIN := //p' $(BUILD_DIR)/identity.mk); \
 		ID_LIB_NAME=$$(sed -n 's/^ID_LIB_NAME := //p' $(BUILD_DIR)/identity.mk);       \
@@ -204,7 +163,12 @@ $(ZIP_FILE): $(MODULE_DONE)
 	@rm -f $@
 
 	@echo "Creating ZIP file..."
-	@cd $(MODULE_OUT) && zip -r9 $@ . -x '*.DS_Store' 'bin/*' 'lib/*' 'machikado.*' > /dev/null
+# INFO: Excluded from the distributed zip: the staged bin/ + lib/ trees
+#         (inputs to stage_payload.sh, not shipped), the machikado signature
+#         files, and the '*.sha256' sidecars the signer writes beside every
+#         staged payload file — payload/ is verified through its own
+#         identity.props, so payload sidecars must not ship.
+	@cd $(MODULE_OUT) && zip -r9 $@ . -x '*.DS_Store' 'bin/*' 'lib/*' 'machikado.*' 'payload/*.sha256' > /dev/null
 
 installKsu: build
 	$(ADB_CMD)su -c '/data/adb/ksu/bin/ksud module install $(INSTALL_PATH)'
