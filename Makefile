@@ -171,7 +171,7 @@ $(ZIP_FILE): $(MODULE_DONE)
 #         the signer writes beside every staged payload file — payload/ is
 #         verified through its own identity.props, so payload sidecars must
 #         not ship.
-	@cd $(MODULE_OUT) && zip -r9 $@ . -x '*.DS_Store' 'bin/*' 'lib/*' 'machikado.*' 'payload/*.sha256' > /dev/null
+	@cd $(MODULE_OUT) && zip -r9 $@ . -x '*.DS_Store' 'bin/*' 'lib/*' 'machikado.*' 'payload/*.sha256' 'webroot/js/development_kit.js' 'webroot/js/development_kit.js.sha256' > /dev/null
 
 installKsu: build
 	$(ADB_CMD)su -c '/data/adb/ksu/bin/ksud module install $(INSTALL_PATH)'

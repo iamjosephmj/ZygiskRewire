@@ -1,27 +1,35 @@
+/* INFO: Design tokens. These are the dark defaults; js/themes/{dark,light,amoled}.js
+         override every one of them inline on :root, so each theme must set the full set. */
 :root {
-  --background: #141414;
-  --font: #fff;
-  --desc: #c9c9c9;
-  --bright: #8d1d19;
-  --dim: #1c1c1c;
-  --dim-brigther: #3d3d3d;
-  --icon: #494949;
-  --icon-bc: #292929;
-  --small-card: var(--icon-bc);
-  --button: var(--background);
-  --button-enabled: #535353;
-  --desktop-navbar: #252525;
-  --desktop-navicon: #3a3a3a;
+  --background: #121716;
+  --card: #1A201F;
+  --border: #2A3130;
+  --font: #E4E9E7;
+  --desc: #98A29E;
+  --icon: #7F8985;
+  --accent: #3FBFA9;
+  --accent-soft: rgb(63 191 169 / 16%);
+  --on-accent: #0B1512;
+  --status-ok: #4CBB6A;
+  --status-partial: #D4A72C;
+  --status-fail: #E5534B;
+  --status-unknown: #8A938F;
+  --button: #262D2C;
+  --button-enabled: var(--accent);
+  --switch-knob: #9AA39F;
+  --desktop-navbar: var(--card);
+  --card-shadow: none;
 
-  /* Locked Color */
-  --lock: #fff;
+  /* Type: Poppins (local, titles only) + the system stack for body text */
   --font-family: 'Poppins', sans-serif;
+  --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 
 * {
   background-color: var(--background);
   color: var(--font);
-  font-family: var(--font-family);
+  font-family: var(--font-body);
+  font-size: 14px;
   user-select: none;
 }
 
@@ -29,13 +37,20 @@ body {
   margin: 0;
   overscroll-behavior: none;
 
-  /* INFO: WebUI X insets */
+  /* INFO: safe-area insets (declared in index.css) keep content clear of cutouts and system bars */
   padding-top: var(--window-inset-top);
   padding-bottom: var(--window-inset-bottom);
+  padding-left: var(--window-inset-left);
+  padding-right: var(--window-inset-right);
 }
 
 a {
   text-decoration: none !important;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .header {
@@ -45,72 +60,102 @@ a {
   justify-content: space-between;
   top: 0;
   inset-inline: 0;
-  padding: 30px 20px 30px 20px;
-  font-size: 20px;
+  padding: 24px 16px 16px 16px;
+  font-family: var(--font-family);
+  font-size: 18px;
+  font-weight: 600;
   z-index: 5;
+}
+
+.minipage_header {
+  justify-content: flex-start;
+  gap: 8px;
+  padding-left: 12px;
 }
 
 .panel {
   display: block;
   animation: fade-in 0.2s;
-  margin-bottom: 120px;
+  margin-bottom: 96px;
 }
 
+/* INFO: Card surface: 14px radius, hairline border, no shadow in dark/amoled */
 .card {
-  margin: 0 15px 10px 15px;
-  padding: 15px 15px;
-  border-radius: 15px;
-  color: var(--lock);
+  margin: 0 16px 8px 16px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: var(--card-shadow);
+  color: var(--font);
 }
 
-.content {
-  padding-bottom: 5px;
+.card_title {
+  font-family: var(--font-family);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.card_title + .status_line,
+.card_title + .desc {
+  margin-top: 4px;
 }
 
 .desc {
   color: var(--desc);
-}
-
-.center {
-  justify-content: center;
-  align-self: center;
-  display: flex;
+  font-size: 13px;
+  line-height: 1.4;
 }
 
 .small_card {
-  background: var(--small-card);
-  border-radius: 15px;
-  padding: 5px 15px 0 15px;
-  margin: 0px 15px 0 15px;
-  padding-bottom: 5px;
+  margin: 0 16px 8px 16px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: var(--card-shadow);
   justify-content: space-between;
   display: flex;
   align-items: center;
+  gap: 16px;
 }
 
-.small_card_bg {
-  background-color: var(--small-card);
-}
-
-/* Card type */
-.bright {
-  border: 5px solid var(--bright);
-  background: var(--bright);
-}
-
-.brightc {
-  background: var(--bright);
-  word-break: break-word;
-}
-
-.dim {
-  border: 5px solid var(--dim);
-  background: var(--dim);
-}
-
+/* INFO: Nested elements repaint the card surface (the global * rule paints the page background) */
 .dimc {
-  background: var(--dim);
+  background: var(--card);
   word-break: break-word;
+}
+
+/* INFO: Status semantics: coloured dot + text, used on home and actions */
+.status_line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.status_dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--status-unknown);
+}
+
+.status_ok { background: var(--status-ok); }
+.status_partial { background: var(--status-partial); }
+.status_fail { background: var(--status-fail); }
+.status_unknown { background: var(--status-unknown); }
+
+.status_label {
+  font-family: var(--font-family);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.credit_link {
+  color: var(--accent);
+  font-size: 14px;
 }
 
 /* Animation KeyFrames */
@@ -119,24 +164,19 @@ a {
   to { opacity: 1; }
 }
 
-@keyframes fade-out {
-  from { opacity: 1; }
-  to { opacity: 0; }
-}
-
 @keyframes spin {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
 
 @keyframes closeNav {
-  0% { width: 100%; }
-  100% { width: 0%; }
+  0% { width: 56px; }
+  100% { width: 0px; }
 }
 
 @keyframes openNav {
-  0% { width: 0%; }
-  100% { width: 100%; }
+  0% { width: 0px; }
+  100% { width: 56px; }
 }
 
 @keyframes closeNavDesktop {
@@ -186,10 +226,6 @@ body {
   transform: translateX(var(--page_loader_main_from, 0%));
   will-change: transform;
   z-index: 1;
-}
-
-.page_loader_main_push {
-  animation: pageLoaderMainPush 400ms cubic-bezier(0.2, 0, 0, 1) both;
 }
 
 .page_loader_mini_layer {
@@ -254,4 +290,3 @@ body {
     transform: translateX(100%);
   }
 }
-

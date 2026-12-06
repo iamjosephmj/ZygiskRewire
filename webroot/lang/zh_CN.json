@@ -36,7 +36,7 @@
     },
     "modules": {
       "title": "模块",
-      "notAvaliable": "目前没有模块使用 API",
+      "notAvailable": "目前没有模块使用 API",
       "arch": "架构: "
     },
     "settings": {
@@ -58,8 +58,6 @@
         "description": "此选项会在Web界面启用系统字体。可能与FlipFont不兼容。"
       },
       "moduleDevelopers": "模块开发者",
-      "WebUIDevelopers": "WebUI 开发者",
-      "orginalDevelopers": "原始模块开发者",
       "moduleLicense": "模块许可证"
     },
     "mini_settings_language": {

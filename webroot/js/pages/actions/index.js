@@ -22,18 +22,26 @@ async function _getMonitorState() {
 
 async function _updateDynamicElement() {
   const monitor_status = document.getElementById('monitor_status')
+  const monitor_status_icon = document.getElementById('monitor_status_icon')
   const strings = await getStrings(whichCurrentPage())
   const monitorState = await _getMonitorState()
 
-  if (monitorState == null) return;
+  let statusKey = 'unknown'
+  let tone = 'unknown'
 
-  switch (monitorState) {
-    case '0': monitor_status.innerHTML = strings.monitor.status.tracing; break;
-    case '1': monitor_status.innerHTML = strings.monitor.status.stopping; break;
-    case '2': monitor_status.innerHTML = strings.monitor.status.stopped; break;
-    case '3': monitor_status.innerHTML = strings.monitor.status.exiting; break;
-    default: monitor_status.innerHTML = strings.monitor.status.unknown;
+  /* INFO: The state writer emits a number, so the file may parse to 0..3 rather than
+     "0".."3" — coerce so both map, and keep anything else as Unknown. */
+  switch (String(monitorState)) {
+    case '0': statusKey = 'tracing'; tone = 'ok'; break
+    case '1': statusKey = 'stopping'; tone = 'partial'; break
+    case '2': statusKey = 'stopped'; tone = 'fail'; break
+    case '3': statusKey = 'exiting'; tone = 'partial'; break
   }
+
+  monitor_status.textContent = strings.monitor.status[statusKey]
+
+  monitor_status_icon.classList.remove('status_ok', 'status_partial', 'status_fail', 'status_unknown')
+  monitor_status_icon.classList.add(`status_${tone}`)
 }
 
 export async function loadOnce() {

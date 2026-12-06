@@ -1,59 +1,32 @@
-/* Dark */
-#ni_home {
-  background: url(../assets/home/outlined.svg);
-  width: 24px;
-  height: 24px;
-  z-index: 10;
-  filter: var(--icon-filter, invert(1));
+/* INFO: Icons are single-colour local SVGs applied as CSS masks, so their tint follows the theme tokens. */
+.navicon_img, .back_icon {
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: 24px 24px;
+  mask-size: 24px 24px;
+  background-color: var(--icon);
+  transition: background-color 0.15s;
 }
 
-#ni_modules {
-  background: url(../assets/modules/outlined.svg);
-  width: 24px;
-  height: 24px;
-  z-index: 10;
-  filter: var(--icon-filter, invert(1));
+#ni_home { -webkit-mask-image: url(../assets/home/outlined.svg); mask-image: url(../assets/home/outlined.svg); }
+#ni_modules { -webkit-mask-image: url(../assets/modules/outlined.svg); mask-image: url(../assets/modules/outlined.svg); }
+#ni_actions { -webkit-mask-image: url(../assets/actions/outlined.svg); mask-image: url(../assets/actions/outlined.svg); }
+#ni_settings { -webkit-mask-image: url(../assets/settings/outlined.svg); mask-image: url(../assets/settings/outlined.svg); }
+
+.navitem.active .navicon_img {
+  background-color: var(--accent);
 }
 
-#ni_actions {
-  background: url(../assets/actions/outlined.svg);
-  width: 24px;
-  height: 24px;
-  z-index: 10;
-  filter: var(--icon-filter, invert(1));
-}
-
-#ni_settings {
-  background: url(../assets/settings/outlined.svg);
-  width: 24px;
-  height: 24px;
-  z-index: 10;
-  filter: var(--icon-filter, invert(1));
-}
+.navitem.active #ni_home { -webkit-mask-image: url(../assets/home/filled.svg); mask-image: url(../assets/home/filled.svg); }
+.navitem.active #ni_modules { -webkit-mask-image: url(../assets/modules/filled.svg); mask-image: url(../assets/modules/filled.svg); }
+.navitem.active #ni_actions { -webkit-mask-image: url(../assets/actions/filled.svg); mask-image: url(../assets/actions/filled.svg); }
+.navitem.active #ni_settings { -webkit-mask-image: url(../assets/settings/filled.svg); mask-image: url(../assets/settings/filled.svg); }
 
 .back_icon {
-  background: url(../assets/back.svg);
-  width: 24px;
-  height: 24px;
-  z-index: 10;
-  filter: var(--icon-filter, invert(1));
-}
-
-.close_icon {
-  background: url(../assets/back.svg);
-  width: 24px;
-  height: 24px;
-  z-index: 10;
-  filter: var(--icon-filter, invert(1));
-}
-
-.back_icon {
-  background: url(../assets/back.svg);
-  z-index: 10;
-  filter: var(--icon-filter, invert(1));
-}
-
-/* Light */
-.light_icon_mode {
-  filter: invert(0.3) !important;
+  width: 32px;
+  height: 32px;
+  -webkit-mask-image: url(../assets/back.svg);
+  mask-image: url(../assets/back.svg);
 }

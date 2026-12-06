@@ -1,28 +1,33 @@
 import { loadPage, allPages, allMiniPages } from './pageLoader.js'
 
+/* INFO: The active page is marked by the `active` class on its navbar item; the icon
+         tint and the indicator pill follow from it (see index.css / icons.css). */
+function setActiveItem(page) {
+  allMainPages().forEach((item) => {
+    document.getElementById(`nav_item_${item}`).classList.toggle('active', item === page)
+  })
+}
+
+function allMainPages() {
+  return allPages.filter((page) => !allMiniPages.includes(page))
+}
+
 export function loadNavbar() {
-  document.getElementById('nibg_home').classList.add('show')
+  setActiveItem('home')
 }
 
 export function setNavbar(page) {
   /* INFO: Page loader may return false if the page is mini */
   if (allMiniPages.includes(page)) {
-    allPages.forEach((page) => {
-      document.getElementById(`n_${page}`).removeAttribute('checked')
-    })
+    allPages.forEach((item) => document.getElementById(`n_${item}`).removeAttribute('checked'))
     document.getElementById(`n_${page}`).setAttribute('checked', '')
     return
   }
 
-  allPages.forEach((page) => {
-    document.getElementById(`n_${page}`).removeAttribute('checked')
-    document.getElementById(`nibg_${page}`).classList.remove('show')
-    document.getElementById(`ni_${page}`).style.background = ''
-  })
+  allPages.forEach((item) => document.getElementById(`n_${item}`).removeAttribute('checked'))
 
   document.getElementById(`n_${page}`).setAttribute('checked', '')
-  document.getElementById(`nibg_${page}`).classList.add('show')
-  document.getElementById(`ni_${page}`).style.background = `url(./assets/${page}/filled.svg)`
+  setActiveItem(page)
 }
 
 export function whichCurrentPage() {

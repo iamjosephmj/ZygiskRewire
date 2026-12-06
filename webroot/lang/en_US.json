@@ -36,7 +36,7 @@
     },
     "modules": {
       "title": "Modules",
-      "notAvaliable": "No modules using the API here.",
+      "notAvailable": "No modules using the API here.",
       "arch": "Architecture: "
     },
     "settings": {
@@ -58,8 +58,6 @@
         "description": "This option will enable system font in current WebUI. NOTE: May not be compatible with FlipFont"
       },
       "moduleDevelopers": "Module Developer(s)",
-      "WebUIDevelopers": "WebUI Developer(s)",
-      "orginalDevelopers": "Original Module Developer(s)",
       "moduleLicense": "Module License"
     },
     "mini_settings_language": {

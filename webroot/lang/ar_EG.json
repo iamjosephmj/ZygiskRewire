@@ -36,7 +36,7 @@
     },
     "modules": {
       "title": "الوحدات",
-      "notAvaliable": "لا توجد وحدات تستخدم API.",
+      "notAvailable": "لا توجد وحدات تستخدم API.",
       "arch": "المعمارية:"
     },
     "settings": {
@@ -58,8 +58,6 @@
         "description": "يعرض هذا الخيار النص بخط النظام بدلاً من خط WebUI. قد لا يتوافق مع FlipFont."
       },
       "moduleDevelopers": "مطورو الإضافة",
-      "WebUIDevelopers": "مطورو WebUI",
-      "orginalDevelopers": "المطورون الأصليون للإضافة",
       "moduleLicense": "ترخيص الإضافة"
     },
     "mini_settings_language": {

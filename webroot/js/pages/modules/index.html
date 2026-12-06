@@ -1,10 +1,9 @@
 <div class="panel">
-  <div class="header">System Configuration: {{title}} </div>
+  <div class="header">System Configuration: {{title}}</div>
 
-  <div id="modules_list" style="width: 100%; height: fit-content; display: grid;">
-    <div id="modules_list_not_avaliable" class="not_avaliable">
-      {{notAvaliable}}
+  <!-- INFO: One card per module served by the daemons; the notice (filled in from the strings by index.js) shows while the list is empty -->
+  <div id="modules_list">
+    <div id="modules_list_not_available" class="card not_available" hidden>
     </div>
-    <!-- N/A -->
   </div>
 </div>

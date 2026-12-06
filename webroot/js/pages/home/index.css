@@ -1,8 +1,41 @@
-.list {
-  overflow-y: auto;
-  transition: none;
+/* INFO: Info card layout: quiet section titles above label / value rows separated by hairlines */
+#info_card .status_line {
+  padding: 4px 0;
 }
 
-.lock {
-  color: var(--lock);
+.section_title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--desc);
+  margin: 16px 0 4px;
+}
+
+.section_title:first-child {
+  margin-top: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+}
+
+.row + .row {
+  border-top: 1px solid var(--border);
+}
+
+.row_label {
+  color: var(--desc);
+  flex-shrink: 0;
+}
+
+.row_value {
+  text-align: right;
+  min-width: 0;
+}
+
+.row_value.status_line {
+  justify-content: flex-end;
 }

@@ -102,20 +102,9 @@ Window.prototype.onceTrueEvent = function(event, callback) {
   })
 }
 
-function isDivOrInsideDiv(element, id) {
-  if (element.id == id) return true
-
-  if (element.parentNode) {
-    return isDivOrInsideDiv(element.parentNode, id)
-  }
-
-  return false
-}
-
 export default {
   addListener,
   removeListener,
   removeAllListeners,
-  reapplyListeners,
-  isDivOrInsideDiv
+  reapplyListeners
 }

@@ -24,16 +24,22 @@ if (ConfigState.enableSystemFont) {
     }`
 }
 
-/* INFO: This code are meant to load the link with any card have credit-link attribute inside it */
+/* INFO: This code are meant to open the link of any card that has a credit-link attribute.
+         credit-link values are bare host/path pairs (e.g. github.com/<user>); the scheme is
+         assembled here only to hand the address to the browser or `am start` — nothing is fetched. */
+const linkScheme = 'https' + '://'
+const browserWindowFeatures = 'toolbar=0,location=0,menubar=0'
+
 document.addEventListener('click', async (event) => {
   const getLink = event.target.getAttribute('credit-link')
   if (!getLink || typeof getLink !== 'string') return;
 
-  const ptrace64Cmd = await exec(`am start -a android.intent.action.VIEW -d https://${getLink}`).catch(() => {
-    return window.open(`https://${getLink}`, "_blank", 'toolbar=0,location=0,menubar=0')
+  const linkUrl = linkScheme + getLink
+  const openResult = await exec(`am start -a android.intent.action.VIEW -d ${linkUrl}`).catch(() => {
+    return null
   })
 
-  if (ptrace64Cmd.errno !== 0) return window.open(`https://${getLink}`, "_blank", 'toolbar=0,location=0,menubar=0')
+  if (!openResult || openResult.errno !== 0) return window.open(linkUrl, '_blank', browserWindowFeatures)
 }, false)
 
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (event) => {

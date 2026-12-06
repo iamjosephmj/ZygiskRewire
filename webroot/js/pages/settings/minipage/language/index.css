@@ -1,4 +1,9 @@
-/* INFO: Code shared with settings page */
+/* INFO: One selectable card per language */
+.language_card {
+  padding: 16px;
+  cursor: pointer;
+}
+
 .lang_loader_center {
   position: absolute;
   inset: 0;

@@ -1,25 +1,10 @@
-/* INFO: Code shared with settings page */
-.dimc {
-  background: var(--dim);
-  word-break: break-word;
-}
-
-.liste {
-  justify-content: space-between;
-  align-self: center;
-  display: flex;
-}
-
-.center {
-  justify-content: center;
-  align-self: center;
-  display: flex;
+/* INFO: Status-only page: the monitor state is a dot + label inside the first card */
+.card > .status_line {
+  margin-top: 8px;
 }
 
 /* INFO: Neutral notice — control actions are done through root-shell commands */
 .manager_notice {
-  color: var(--desc);
-  font-size: 0.95em;
   text-align: center;
-  opacity: 0.85;
+  padding: 4px 0;
 }

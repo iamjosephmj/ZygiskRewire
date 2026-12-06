@@ -1,9 +1,19 @@
+/* INFO: Window insets. Local replacement for the former remote insets stylesheet:
+         with viewport-fit=cover the page extends under display cutouts and system
+         bars, so the body and the navbar keep a safe-area padding. */
+:root {
+  --window-inset-top: env(safe-area-inset-top, 0px);
+  --window-inset-bottom: env(safe-area-inset-bottom, 0px);
+  --window-inset-left: env(safe-area-inset-left, 0px);
+  --window-inset-right: env(safe-area-inset-right, 0px);
+}
+
 .loader {
-  border: 6px solid var(--icon-bc);
-  border-top: 6px solid var(--icon);
+  border: 4px solid var(--border);
+  border-top-color: var(--accent);
   border-radius: 50%;
-  width: 3em;
-  height: 3em;
+  width: 32px;
+  height: 32px;
   animation: spin 0.8s linear infinite;
 }
 
@@ -20,19 +30,8 @@
   align-items: center;
 }
 
-.nav_dimc {
-  background: var(--dim);
-  word-break: break-word;
-}
-
 .radios input[type=radio] {
   display: none;
-}
-
-.radio input[type=radio] {
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
 #navbar_support_div {
@@ -46,52 +45,100 @@
   z-index: 7;
   align-items: center;
   justify-content: space-between;
-  background-color: var(--dim);
+  background-color: var(--card);
+  border-top: 1px solid var(--border);
   left: 0; right: 0; bottom: 0;
-  padding: 20px 25px;
-  font-size: 20px;
+  padding: 8px 8px calc(8px + var(--window-inset-bottom));
+  padding-left: calc(8px + var(--window-inset-left));
+  padding-right: calc(8px + var(--window-inset-right));
 }
 
-.navtitle {
+/* INFO: One navbar entry: the radio, the tinted indicator pill, the icon and the title.
+         The active page is marked by the `active` class on the item (see navbar.js). */
+.navitem {
+  flex: 1;
   display: flex;
-  align-items: center;
   justify-content: center;
-  font-size: small;
-  margin-top: 8px;
-  opacity: 1;
+  background: var(--card);
+}
+
+.radio {
+  display: grid;
+  justify-items: center;
+  align-items: center;
+  width: 100%;
+  padding: 4px 0;
+  background: var(--card);
+  border-radius: 16px;
 }
 
 .navicon {
-  background: var(--small-card);
-  display: flex;
+  grid-row: 1;
+  grid-column: 1;
   width: 0;
-  height: 30px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50px;
+  height: 28px;
+  border-radius: 14px;
+  background: var(--accent-soft);
   animation: closeNav 0.15s;
 }
 
-.navicon.show {
-  width: 65px;
+.navicon_img {
+  grid-row: 1;
+  grid-column: 1;
+  width: 24px;
+  height: 24px;
+}
+
+.navtitle {
+  grid-row: 2;
+  grid-column: 1;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  margin-top: 8px;
+  color: var(--icon);
+  background: var(--card);
+  transition: color 0.15s;
+}
+
+.navitem.active .navicon {
+  width: 56px;
   animation: openNav 0.15s;
+}
+
+.navitem.active .navtitle {
+  color: var(--font);
 }
 
 @media ((min-width: 850px) and (orientation: landscape)), (max-width: 350px) {
   #navbar {
     background-color: var(--desktop-navbar);
-    transform: scale(0.85);
+    border: 1px solid var(--border);
+    transform: scale(0.9);
     left: auto;
     right: auto;
-    margin-bottom: 30px;
-    border-radius: 60px;
-    padding: 10px 10px;
+    margin-bottom: calc(16px + var(--window-inset-bottom));
+    border-radius: 28px;
+    padding: 8px;
+  }
+  .navitem, .radio {
+    background: var(--desktop-navbar);
   }
   .navtitle {
     display: none;
   }
-  .navicon_support {
-    border-radius: 60px;
+  .radio {
+    padding: 0;
+    border-radius: 28px;
+  }
+  .navicon {
+    height: 48px;
+    border-radius: 24px;
+    animation: closeNavDesktop 0.15s;
+  }
+  .navitem.active .navicon {
+    width: 48px;
+    animation: openNavDesktop 0.15s;
   }
   #navbar_support_div {
     display: flex;
@@ -101,16 +148,5 @@
     bottom: 0;
     left: 0;
     width: 100%;
-  }
-  .navicon {
-    background: var(--desktop-navicon);
-    height: 65px;
-    animation: closeNavDesktop 0.15s;
-  }
-  .navicon.show {
-    animation: openNavDesktop 0.15s;
-  }
-  .nav_dimc {
-    background: var(--desktop-navbar);
   }
 }

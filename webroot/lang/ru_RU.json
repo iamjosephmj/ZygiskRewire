@@ -36,7 +36,7 @@
     },
     "modules": {
       "title": "Модули",
-      "notAvaliable": "Здесь нет модулей, использующих API.",
+      "notAvailable": "Здесь нет модулей, использующих API.",
       "arch": "Архитектура: "
     },
     "settings": {
@@ -58,8 +58,6 @@
         "description": "Эта опция включит системный шрифт в текущем WebUI. ПРИМЕЧАНИЕ: Может быть несовместимо с FlipFont"
       },
       "moduleDevelopers": "Разработчик(и) модуля",
-      "WebUIDevelopers": "Разработчик(и) WebUI",
-      "orginalDevelopers": "Разработчик(и) оригинального модуля",
       "moduleLicense": "Лицензия модуля"
     },
     "mini_settings_language": {

@@ -36,7 +36,7 @@
     },
     "modules": {
       "title": "Moduły",
-      "notAvaliable": "Brak modułów używających API.",
+      "notAvailable": "Brak modułów używających API.",
       "arch": "Architektura: "
     },
     "settings": {
@@ -58,8 +58,6 @@
         "description": "Ta opcja włączy czcionkę systemową w bieżącym WebUI. UWAGA: Może być nie kompatybilna z FlipFont"
       },
       "moduleDevelopers": "Autorzy modułu",
-      "WebUIDevelopers": "Autorzy WebUI",
-      "orginalDevelopers": "Oryginalni autorzy modułu",
       "moduleLicense": "Licencja modułu",
       "WebUILicense": "Licencja WebUI"
     },

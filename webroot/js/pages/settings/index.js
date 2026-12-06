@@ -40,11 +40,11 @@ export async function load() {
     loadPage('mini_settings_theme')
   })
 
-  const rz_webui_fullscreen_switch = document.getElementById('rz_webui_fullscreen_switch')
+  const webui_fullscreen_switch = document.getElementById('webui_fullscreen_switch')
   /* INFO: The saved setting decides, in both directions */
-  rz_webui_fullscreen_switch.checked = !!ConfigState.disableFullscreen
+  webui_fullscreen_switch.checked = !!ConfigState.disableFullscreen
 
-  utils.addListener(rz_webui_fullscreen_switch, 'click', () => {
+  utils.addListener(webui_fullscreen_switch, 'click', () => {
     /* INFO: This is swapped, as it meant to disable the fullscreen */
     ConfigState.disableFullscreen = !ConfigState.disableFullscreen
     _writeState(ConfigState)
@@ -52,10 +52,10 @@ export async function load() {
     fullScreen(!ConfigState.disableFullscreen)
   })
 
-  const rz_webui_font_switch = document.getElementById('rz_webui_font_switch')
-  rz_webui_font_switch.checked = !!ConfigState.enableSystemFont
+  const webui_font_switch = document.getElementById('webui_font_switch')
+  webui_font_switch.checked = !!ConfigState.enableSystemFont
 
-  utils.addListener(rz_webui_font_switch, 'click', () => {
+  utils.addListener(webui_font_switch, 'click', () => {
     /* INFO: This is swapped, as it meant to enable the system font */
     ConfigState.enableSystemFont = !ConfigState.enableSystemFont
 

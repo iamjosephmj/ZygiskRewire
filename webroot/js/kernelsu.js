@@ -1,16 +1,32 @@
-/* https://github.com/tiann/KernelSU/tree/main/js / https://www.npmjs.com/package/kernelsu */
-import { getDevelopmentExecResponse } from "./development_kit.js";
+/* INFO: Bridge to the KernelSU WebUI `ksu` interface (module WebUI / ksud). The desktop mock
+         (development_kit.js) is only imported when that interface is absent, so it is never
+         needed on-device and is excluded from the released zip. */
+
+let developmentKitPromise = null;
+function getDevelopmentKit() {
+  if (!developmentKitPromise) {
+    developmentKitPromise = import("./development_kit.js").catch((error) => {
+      developmentKitPromise = null;
+
+      throw error;
+    });
+  }
+
+  return developmentKitPromise;
+}
 
 let callbackCounter = 0;
 function getUniqueCallbackName(prefix) {
   return `${prefix}_callback_${Date.now()}_${callbackCounter++}`;
 }
 
-export function exec(command, options) {
+export async function exec(command, options) {
   if (typeof ksu === "undefined") {
     /* INFO: Assume this is a computer for module testing */
 
-    return getDevelopmentExecResponse(command);
+    const developmentKit = await getDevelopmentKit();
+
+    return developmentKit.getDevelopmentExecResponse(command);
   }
 
   if (typeof options === "undefined") {

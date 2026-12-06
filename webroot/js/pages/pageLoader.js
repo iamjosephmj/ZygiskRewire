@@ -419,8 +419,8 @@ export async function loadPage(pageId) {
 
       if (!loadedPageView.includes(pageId)) {
         const minipage_header = `
-          <div class="header" style="padding-left: 20px; display: flex; align-items: center; justify-content: initial;">
-            <div id="minipage_close" class="back_icon" style="width: 36px; height: 36px; margin-right: 6px;"></div>
+          <div class="header minipage_header">
+            <div id="minipage_close" class="back_icon"></div>
             <div id="minipage_title">System Configuration: {{title}}</div>
           </div>
         `
@@ -508,81 +508,6 @@ export async function loadPage(pageId) {
     else if (pageId !== 'home' && currentPage === 'home')
       history.pushState(true, '', location.pathname)
   }
-}
-
-function getMiniPage(miniPageId) {
-  return fetch(`js/pages/${whichCurrentPage()}/minipages/${miniPageId}.html`)
-    .then((response) => response.text())
-    .then((data) => {
-      return data
-    })
-    .catch(() => false)
-}
-
-export async function loadMiniPage(miniPageId, unloadCb) {
-  const minipage_html = await getMiniPage(miniPageId)
-  if (!minipage_html) {
-    toast('Error loading minipage')
-
-    return;
-  }
-
-  const page_content = document.getElementById('page_content')
-  const navbar = document.getElementById('navbar')
-  const navbar_support_div = document.getElementById('navbar_support_div')
-
-  page_content.style.transition = navbar.style.transition = 'filter 0.3s'
-  page_content.style.filter = navbar.style.filter = 'blur(10px)'
-  /* INFO: Not allow it to interact with the page, just click to close */
-  page_content.style.pointerEvents = navbar_support_div.style.pointerEvents = 'none'
-
-  function cleanup(isClick) {
-    if (utils.isDivOrInsideDiv(event.target, 'minipage_content')) return;
-
-    if (isClick) history.back()
-
-    const minipage_content = document.getElementById('minipage_content')
-    minipage_content.style.animation = 'fade-out 0.2s'
-
-    page_content.style.transition = navbar.style.transition = 'filter 0.2s'
-    page_content.style.filter = navbar.style.filter = null
-    page_content.style.pointerEvents = navbar_support_div.style.pointerEvents = null
-
-    setTimeout(() => {
-      minipage_content.style.cssText = null
-      minipage_content.innerHTML = null
-
-      page_content.style.transition = navbar.style.transition = null
-    }, 200)
-
-    unloadCb()
-
-    return true
-  }
-
-  window.onceTrueEvent('click', (event) => cleanup(true))
-  window.onceTrueEvent('popstate', () => cleanup(false))
-
-  const minipage_content = document.getElementById('minipage_content')
-  minipage_content.style.cssText = `
-    position: fixed;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    z-index: 1;
-    background: none;
-    animation: fade-in 0.3s;
-  `
-
-  minipage_content.innerHTML = `
-    <div class="dim" style="padding: 20px; border-radius: 10px; width: 80vw;">
-      <div class="dim" style="border-radius: 10px;">
-        ${minipage_html}
-      </div>
-    </div>
-  `
-
-  history.pushState(true, '', location.pathname)
 }
 
 export async function reloadPage() {

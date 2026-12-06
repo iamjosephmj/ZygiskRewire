@@ -1,18 +1,19 @@
 <div class="panel">
   <div class="header">System Configuration: {{title}}</div>
 
-  <!-- INFO: Settings card body (monitor) -->
-  <div class="dimc" style="margin: 0 15px 0 15px; border-radius: 20px;">
-    <div class="dimc liste" style="padding: 45px 22px 45px; border-radius: 20px;">
-      <div id="monitor_title" class="dimc" style="font-size: 1.22em;">{{monitor.title}}</div>
-      <div id="monitor_status" class="dimc" style="font-size: 1.1em;">{{monitor.status.unknown}}</div>
+  <!-- INFO: Monitor status card (status dot + label) -->
+  <div class="card">
+    <div id="monitor_title" class="dimc card_title">{{monitor.title}}</div>
+    <div class="dimc status_line">
+      <div id="monitor_status_icon" class="status_dot status_unknown"></div>
+      <div id="monitor_status" class="dimc status_label">{{monitor.status.unknown}}</div>
     </div>
+  </div>
 
-    <div class="small_card_bg" style="padding: 15px 20px 15px 20px; border-radius: 20px;">
-      <!-- INFO: Start/stop controls are issued from a root shell now — this page is status-only -->
-      <div id="manager_app_notice" class="center manager_notice">
-        Monitor control is available through a root shell only. No app is provided.
-      </div>
+  <!-- INFO: Start/stop controls are issued from a root shell now — this page is status-only -->
+  <div class="card">
+    <div id="manager_app_notice" class="dimc desc manager_notice">
+      Monitor control is available through a root shell only. No app is provided.
     </div>
   </div>
 </div>

@@ -36,7 +36,7 @@
     },
     "modules": {
       "title": "Modul",
-      "notAvaliable": "Tidak ada modul yang menggunakan API.",
+      "notAvailable": "Tidak ada modul yang menggunakan API.",
       "arch": "Arsitektur: "
     },
     "settings": {
@@ -58,8 +58,6 @@
         "description": "Opsi ini akan mengaktifkan font sistem pada WebUI saat ini. (Mungkin tidak kompatibel dengan FlipFont)"
       },
       "moduleDevelopers": "Pengembang Modul",
-      "WebUIDevelopers": "Pengembang WebUI",
-      "orginalDevelopers": "Pengembang Modul Asli",
       "moduleLicense": "Lisensi Modul"
     },
     "mini_settings_language": {

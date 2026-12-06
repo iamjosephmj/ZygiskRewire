@@ -36,7 +36,7 @@
     },
     "modules": {
       "title": "Modüller",
-      "notAvaliable": "API kullanan hiçbir modül yok.",
+      "notAvailable": "API kullanan hiçbir modül yok.",
       "arch": "Mimari: "
     },
     "settings": {
@@ -58,8 +58,6 @@
         "description": "Bu seçenek, mevcut WebUI sistem yazı tipini etkinleştirecektir.\nNOT: FlipFont ile uyumlu olmayabilir"
       },
       "moduleDevelopers": "Modül Geliştirici(leri)",
-      "WebUIDevelopers": "WebUI Geliştirici(leri)",
-      "orginalDevelopers": "Orijinal Modül Geliştirici(leri)",
       "moduleLicense": "Modül Lisansı"
     },
     "mini_settings_language": {

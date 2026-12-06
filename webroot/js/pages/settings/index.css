@@ -1,5 +1,3 @@
-
-
 .card_animation {
   transition: transform 0.05s ease-in-out;
 }
@@ -8,78 +6,69 @@
   transform: scale(96%);
 }
 
-.language_card {
-  background-color: var(--dim-brigther);
-  font-size: 1.2em;
-  padding: 15px;
-  padding-left: 20px;
-  border-radius: 10px;
-  cursor: pointer;
-}
-
-/* INFO: Code shared with actions page */
-.slider {
-  position: absolute;
-  inset: 0;
-  cursor: pointer;
-  background-color: var(--button);
-  transition: 0.4s;
-  border-radius: 34px;
-  border: 2px solid var(--desc);
-  /* border: 2px solid var(--button); */
-}
-
-.slider:before {
-  position: absolute;
-  content: "";
-  height: 23px;
-  width: 23px;
-  left: 4px;
-  bottom: 4px;
-  transition: 0.4s;
-  background-color: var(--desc);
-  border-radius: 50%;
-  transform: scale(0.8);
-}
-
-input:checked + .slider:before {
-  transform: translateX(26px) scale(1);
-}
-
-input:checked + .slider {
-  background-color: var(--button-enabled);
-  transition: 0.6s;
-}
-
+/* INFO: Text block of a toggle row; the switch sits at the end of the row */
 .action_card {
-  display: inline-block;
-  width: 80%;
-  transition: opacity 0.5s;
+  flex: 1;
+  min-width: 0;
 }
 
-.action_card_title {
-  font-size: 1.1em;
-  padding-left: 5px;
-  padding-top: 6px;
-  padding-bottom: 2px;
+/* INFO: Credit row: one link under the card title */
+.credit_row {
+  margin-top: 4px;
 }
 
-.action_card_description {
-  font-size: 0.9em;
-  padding-left: 5px;
-  padding-bottom: 6px;
-}
-
+/* INFO: Material-style switch: track + knob, colours from the theme tokens */
 .switch {
   position: relative;
   display: inline-block;
-  width: 60px;
-  height: 34px;
-  margin-left: 10px;
+  width: 52px;
+  height: 32px;
+  flex-shrink: 0;
 }
 
 .switch input {
   opacity: 0;
   width: 0;
   height: 0;
+}
+
+/* INFO: The input itself is zero-size; the visible focus ring is drawn on the track below */
+.switch input:focus-visible {
+  outline: none;
+}
+
+.slider {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+  background-color: var(--button);
+  border-radius: 16px;
+  transition: background-color 0.2s;
+}
+
+.slider:before {
+  position: absolute;
+  content: "";
+  height: 24px;
+  width: 24px;
+  left: 4px;
+  top: 4px;
+  background-color: var(--switch-knob);
+  border-radius: 50%;
+  transition: transform 0.2s;
+}
+
+.switch input:checked + .slider {
+  background-color: var(--button-enabled);
+}
+
+/* INFO: The checked knob uses the on-accent token so it stays legible on the teal track */
+.switch input:checked + .slider:before {
+  transform: translateX(20px);
+  background-color: var(--on-accent);
+}
+
+.switch input:focus-visible + .slider {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }

@@ -3,9 +3,23 @@ import { exec, toast } from '../../kernelsu.js'
 import { whichCurrentPage } from '../navbar.js'
 import { getStrings } from '../pageLoader.js'
 
-let rzState = {
+/* INFO: Working-state model: zygotes reported injected vs. zygotes expected from the state file */
+const stateModel = {
   actuallyWorking: 0,
   expectedWorking: 0
+}
+
+/* INFO: One row per zygote bit the state file may report */
+const zygoteRows = [
+  { bit: '64', row: 'zygote64', icon: 'zygote64_icon', status: 'zygote64_status' },
+  { bit: '32', row: 'zygote32', icon: 'zygote32_icon', status: 'zygote32_status' }
+]
+
+const statusTones = ['status_ok', 'status_partial', 'status_fail', 'status_unknown']
+
+function _setStatusDot(element, tone) {
+  element.classList.remove(...statusTones)
+  element.classList.add(`status_${tone}`)
 }
 
 async function _getModState() {
@@ -61,99 +75,81 @@ async function _getAndroidVersion() {
     return '???'
   }
 
-  if (androidVersionCmd.stdout && androidVersionCmd.stdout.length !== 0) {
-    return androidVersionCmd.stdout
+  if (androidVersionCmd.stdout && androidVersionCmd.stdout.trim().length !== 0) {
+    return androidVersionCmd.stdout.trim()
   } else {
     return '???'
   }
 }
 
-async function _updateDynamicElement(firstRun, ModState, strings) {
-  const rootCss = document.querySelector(':root')
-  const rz_state = document.getElementById('rz_state')
-  const rz_icon_state = document.getElementById('rz_icon_state')
+async function _updateDynamicElement(ModState, strings) {
+  const module_state = document.getElementById('module_state')
+  const module_state_icon = document.getElementById('module_state_icon')
+  const zygote_section = document.getElementById('zygote_section')
 
-  const zygote_divs = [
-    document.getElementById('zygote64'),
-    document.getElementById('zygote32')
-  ]
-
-  const zygote_status_divs = [
-    document.getElementById('zygote64_status'),
-    document.getElementById('zygote32_status')
-  ]
-
-  /* INFO: Just ensure that they won't appear unless there's info */
-  zygote_divs.forEach((zygote_div) => {
-    zygote_div.style.display = 'none'
+  /* INFO: Rows stay hidden unless the state file reports that zygote */
+  zygoteRows.forEach((entry) => {
+    document.getElementById(entry.row).style.display = 'none'
+    document.getElementById(entry.status).textContent = strings.info.zygote.unknown
+    _setStatusDot(document.getElementById(entry.icon), 'unknown')
   })
 
   if (ModState == null) {
-    rz_state.innerHTML = strings.unknown
-    rz_icon_state.innerHTML = '<img class="brightc" src="assets/mark.svg">'
-    document.getElementById('zygote_class').style.display = 'none'
+    module_state.textContent = strings.unknown
+    _setStatusDot(module_state_icon, 'unknown')
+    zygote_section.style.display = 'none'
     /* INFO: This hides the throbber screen */
     loading_screen.style.display = 'none'
     return;
   }
 
-  if (firstRun) {
-    rzState.expectedWorking = ModState.zygote === undefined ? 0 : (ModState.zygote['64'] !== undefined ? 1 : 0) + (ModState.zygote['32'] !== undefined ? 1 : 0)
-  }
+  /* INFO: Check the zygote map before indexing it */
+  const zygotes = ModState.zygote !== undefined ? ModState.zygote : null
 
-  if (ModState.zygote['64'] && ModState.zygote !== undefined) {
-    const zygote64 = ModState.zygote['64']
+  stateModel.expectedWorking = 0
+  stateModel.actuallyWorking = 0
 
-    zygote_divs[0].style.display = 'block'
+  zygoteRows.forEach((entry) => {
+    /* INFO: An absent bit means "not expected": the row stays hidden */
+    if (zygotes === null || zygotes[entry.bit] === undefined) return
 
-    switch (zygote64) {
-      case 1: {
-        zygote_status_divs[0].innerHTML = strings.info.zygote.injected
+    stateModel.expectedWorking++
 
-        if (firstRun) rzState.actuallyWorking++
+    const row = document.getElementById(entry.row)
+    const status = document.getElementById(entry.status)
+    const icon = document.getElementById(entry.icon)
 
-        break
-      }
-      case 0: zygote_status_divs[0].innerHTML = strings.info.zygote.notInjected; break
-      default: zygote_status_divs[0].innerHTML = strings.info.zygote.unknown
-    }
-  }
+    row.style.display = ''
 
-  if (ModState.zygote && ModState.zygote['32'] !== undefined) {
-    const zygote32 = ModState.zygote['32']
+    switch (String(zygotes[entry.bit])) {
+      case '1': {
+        status.textContent = strings.info.zygote.injected
+        _setStatusDot(icon, 'ok')
 
-    zygote_divs[1].style.display = 'block'
-
-    switch (zygote32) {
-      case 1: {
-        zygote_status_divs[1].innerHTML = strings.info.zygote.injected
-
-        if (firstRun) rzState.actuallyWorking++
+        stateModel.actuallyWorking++
 
         break
       }
-      case 0: zygote_status_divs[1].innerHTML = strings.info.zygote.notInjected; break
-      default: zygote_status_divs[1].innerHTML = strings.info.zygote.unknown
+      case '0':
+        status.textContent = strings.info.zygote.notInjected
+        _setStatusDot(icon, 'fail')
+        break
+      default:
+        status.textContent = strings.info.zygote.unknown
+        _setStatusDot(icon, 'unknown')
     }
-  }
+  })
 
-  if (rzState.expectedWorking === 0 || rzState.actuallyWorking === 0) {
-    rz_state.innerHTML = strings.status.notWorking
-    document.getElementById('zygote_class').style.display = 'none'
-  } else if (rzState.expectedWorking === rzState.actuallyWorking) {
-    rz_state.innerHTML = strings.status.ok
-
-    rootCss.style.setProperty('--bright', '#545454')
-    rz_icon_state.innerHTML = '<img class="brightc" src="assets/tick.svg">'
+  if (stateModel.expectedWorking === 0 || stateModel.actuallyWorking === 0) {
+    module_state.textContent = strings.status.notWorking
+    _setStatusDot(module_state_icon, 'fail')
+    zygote_section.style.display = 'none'
+  } else if (stateModel.expectedWorking === stateModel.actuallyWorking) {
+    module_state.textContent = strings.status.ok
+    _setStatusDot(module_state_icon, 'ok')
   } else {
-    rz_state.innerHTML = strings.status.partially
-
-    rootCss.style.setProperty('--bright', '#766000')
-    rz_icon_state.innerHTML = '<img class="brightc" src="assets/warn.svg">'
-  }
-
-  if (ModState.zygote === undefined) {
-    document.getElementById('zygote_class').style.display = 'none'
+    module_state.textContent = strings.status.partially
+    _setStatusDot(module_state_icon, 'partial')
   }
 }
 
@@ -162,21 +158,20 @@ export async function loadOnce() {
 }
 
 export async function loadOnceView() {
-  document.getElementById('version_code').innerHTML = await _getVersion()
+  document.getElementById('version_code').textContent = await _getVersion()
 
-  document.getElementById('kernel_version_div').innerHTML = await _getKernelString()
-  document.getElementById('android_version_div').innerHTML = await _getAndroidVersion()
+  document.getElementById('kernel_version_div').textContent = await _getKernelString()
+  document.getElementById('android_version_div').textContent = await _getAndroidVersion()
 
   const ModState = await _getModState()
   const strings = await getStrings(whichCurrentPage())
 
-  let root_impl = ModState ? ModState.root : null
-  if (!root_impl) root_impl = strings.unknown
-  if (root_impl === 'Multiple') root_impl = strings.rootImpls.multiple
+  /* INFO: The root implementation name comes from the state file as-is ('Multiple' included) */
+  const root_impl = ModState && ModState.root ? ModState.root : strings.unknown
 
-  document.getElementById('root_impl').innerHTML = root_impl
+  document.getElementById('root_impl').textContent = root_impl
 
-  _updateDynamicElement(true, ModState, strings)
+  await _updateDynamicElement(ModState, strings)
 
   /* INFO: This hides the throbber screen */
   loading_screen.style.display = 'none'
@@ -185,7 +180,7 @@ export async function loadOnceView() {
 export async function onceViewAfterUpdate() {
   const ModState = await _getModState()
   const strings = await getStrings(whichCurrentPage())
-  _updateDynamicElement(false, ModState, strings)
+  await _updateDynamicElement(ModState, strings)
 }
 
 export async function load() {

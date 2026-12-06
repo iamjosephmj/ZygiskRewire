@@ -1,21 +1,31 @@
-import { setDarkNav } from './darkNavbar.js'
-
+/* INFO: AMOLED theme tokens. Every theme sets the full token set (see css/index.css). */
 const rootCss = document.querySelector(':root')
 
+const amoledTokens = {
+  '--background': '#000000',
+  '--card': '#101413',
+  '--border': '#1C2221',
+  '--font': '#D9DEDC',
+  '--desc': '#8B9591',
+  '--icon': '#6F7976',
+  '--accent': '#45C9B3',
+  '--accent-soft': 'rgb(69 201 179 / 18%)',
+  '--on-accent': '#06100E',
+  '--status-ok': '#4CBB6A',
+  '--status-partial': '#D4A72C',
+  '--status-fail': '#E5534B',
+  '--status-unknown': '#8A938F',
+  '--button': '#171D1C',
+  '--button-enabled': '#45C9B3',
+  '--switch-knob': '#8B9591',
+  '--desktop-navbar': '#101413',
+  '--card-shadow': 'none'
+}
+
 export function setAmoled(chooseSet) {
-  rootCss.style.setProperty('--background', '#000000')
-  rootCss.style.setProperty('--font', '#d9d9d9')
-  rootCss.style.setProperty('--desc', '#a9a9a9')
-  rootCss.style.setProperty('--dim', '#0e0e0eff')
-  rootCss.style.setProperty('--icon', '#292929ff')
-  rootCss.style.setProperty('--icon-bc', '#202020ff')
-  rootCss.style.setProperty('--desktop-navbar', '#161616ff')
-  rootCss.style.setProperty('--desktop-navicon', '#242424ff')
-  rootCss.style.setProperty('--icon-filter', 'invert(1)')
-  rootCss.style.setProperty('--button', 'var(--background)')
+  Object.entries(amoledTokens).forEach(([token, value]) => rootCss.style.setProperty(token, value))
 
   if (chooseSet) setData('amoled')
-  setDarkNav()
 }
 
 function setData(mode) {
