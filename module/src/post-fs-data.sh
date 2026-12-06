@@ -34,7 +34,9 @@ export TMP_PATH=@@TMP_PATH@@
 
 # INFO: We need to cleanup the module.prop to its default state before the monitor writes to it
 #         so that it never duplicates the module status in there.
-cp "$MODDIR/module.prop.bak" "$MODDIR/module.prop"
+# INFO: A missing backup means a broken install: no output, boot continues
+#         normally with no injection.
+cp "$MODDIR/module.prop.bak" "$MODDIR/module.prop" 2>/dev/null || exit 0
 
 # INFO: The zip is self-contained: the module dir carries the runtime
 #         payload under payload/ (staged by customize.sh at install). If it
@@ -51,8 +53,8 @@ chmod 700 "$TMP_PATH"
 # INFO: Fail-safe verification. identity.props is STRICT key=value split on
 #         '=' (no spaces). The sha256 keys carry the payload-relative path, so
 #         lib64/<lib>.sha256 verifies the loader in place inside the
-#         extraction tree. A module-id mismatch or ANY sha256 mismatch means a
-#         corrupted or foreign payload: no injection this boot, boot
+#         module-dir payload. A module-id mismatch or ANY sha256 mismatch
+#         means a corrupted or foreign payload: no injection this boot, boot
 #         continues normally.
 cd "$PAYLOAD" || exit 0
 
