@@ -48,9 +48,11 @@ At boot, `post-fs-data.sh`:
    runtime `bin/`. The shell mounts nothing: the ptracer monitor mounts the
    transient, directory-scoped overlayfs over `/system/lib{,64}` itself once
    it has claimed init as tracer and before any zygote can start
-   (`loader/src/ptracer/overlay_mount.c`), and unmounts it as soon as every
-   injected zygote has consumed the overlay (30 s after the last injection at
-   the latest), so `/proc/mounts` shows no overlay after boot settles.
+   (`loader/src/ptracer/overlay_mount.c`). Once injection has started, it
+   tears the overlay down after the last zygote has consumed it or at most
+   30 s after the last injection — the bound is armed by injection itself,
+   so with no injection there is no deadline — and `/proc/mounts` shows no
+   overlay after boot settles.
 
 The module directory holds the scripts, `module.prop`, `sepolicy.rule`, the
 webroot, and `payload/` — the payload is what persists there, under its
@@ -147,9 +149,10 @@ PackageManager.
 - Unknown-system-lib heuristic (names are opaque; the mapping is
   dictionary-invertible).
 - Overlay mount entry in `/proc/mounts`, transient only: present from monitor
-  start until every injected zygote has consumed the overlay (30 s after the
-  last injection at the latest), absent afterwards; while present, its
-  upperdir leaks the runtime dir name (SUSFS-equipped managers can hide it).
+  start; once injection has started, torn down after the last consumption or
+  at most 30 s after the last injection, absent afterwards; while present,
+  its upperdir leaks the runtime dir name (SUSFS-equipped managers can hide
+  it).
 - Persistence surface: the per-build-named payload binaries (daemon, ptracer,
   both loaders) persist on disk under the module dir
   (`/data/adb/modules/<id>/payload/`) for the life of the install — only the

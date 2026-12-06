@@ -14,7 +14,7 @@
 [![License](https://img.shields.io/badge/license-GPL--3.0-0E76A8?style=flat-square)](LICENSE)
 [![Root](https://img.shields.io/badge/root-KSU%20·%20APatch%20·%20Magisk-2E7D32?style=flat-square)](#-what-it-does)
 [![Identity](https://img.shields.io/badge/identity-random%20per%20build-C62828?style=flat-square)](#-per-build-identity)
-[![Runtime](https://img.shields.io/badge/runtime-tmpfs%20only-455A64?style=flat-square)](#-how-a-boot-works)
+[![Runtime](https://img.shields.io/badge/runtime-exec%20from%20tmpfs-455A64?style=flat-square)](#-how-a-boot-works)
 [![Mimic](https://img.shields.io/badge/mimic-system%20library-6A1B9A?style=flat-square)](#-the-system-library-mimic)
 [![RELRO](https://img.shields.io/badge/relro-full-FF6F00?style=flat-square)](#-the-system-library-mimic)
 
@@ -124,10 +124,12 @@ sequenceDiagram
 
 The stub never mounts anything. The monitor mounts the transient
 `/system/lib{,64}` overlays itself (`loader/src/ptracer/overlay_mount.c`)
-once it has claimed init and before any zygote can start, and unmounts them
-as soon as every injected zygote has consumed the overlay (30 s after the
-last injection at the latest). The shell only stages the uppers, perms,
-labels, and workdirs, so after boot settles `/proc/mounts` shows no overlay.
+once it has claimed init and before any zygote can start. Once injection has
+started, it tears the overlay down after the last zygote has consumed it or
+at most 30 s after the last injection — the 30 s bound is armed by injection
+itself, so before any injection there is no deadline. The shell only stages
+the uppers, perms, labels, and workdirs, so after boot settles
+`/proc/mounts` shows no overlay.
 
 After injection, every app forked from the zygote carries the loader and the
 module libraries — mapped file-backed from `/system/lib64/` paths, full RELRO,

@@ -111,20 +111,20 @@ while IFS= read -r line || [ -n "$line" ]; do
       keypath="${key%.sha256}"
       name="${keypath#lib64/}"
       case "$name" in */*) exit 0 ;; esac
-      cp "$keypath" "$TMP_PATH/ovl/lib64/$name" 2>/dev/null || exit 0
+      cp -- "$keypath" "$TMP_PATH/ovl/lib64/$name" 2>/dev/null || exit 0
       LIB64_STAGED=1
       ;;
     lib/*.sha256)
       keypath="${key%.sha256}"
       name="${keypath#lib/}"
       case "$name" in */*) exit 0 ;; esac
-      cp "$keypath" "$TMP_PATH/ovl/lib/$name" 2>/dev/null || exit 0
+      cp -- "$keypath" "$TMP_PATH/ovl/lib/$name" 2>/dev/null || exit 0
       LIB_STAGED=1
       ;;
     *.sha256)
       name="${key%.sha256}"
       case "$name" in */*) exit 0 ;; esac
-      cp "$name" "$TMP_PATH/bin/$name" 2>/dev/null || exit 0
+      cp -- "$name" "$TMP_PATH/bin/$name" 2>/dev/null || exit 0
       ;;
   esac
 done < identity.props
@@ -148,8 +148,9 @@ chmod 755 "$TMP_PATH/bin/"* 2>/dev/null || exit 0
 #         Disabled modules are skipped, mirroring ksud's own module scan.
 #         Everything here is best-effort: any staging failure just means that
 #         module keeps loading from its module-dir path.
-# INFO: This runs BEFORE the overlay mount below, so the staged copies are
-#         upper-layer files at mount time, and BEFORE ksud/zygote start — the
+# INFO: This staging must complete before ksud/zygote start and before
+#         the monitor mounts the overlay (nothing is mounted in the shell):
+#         the staged copies are upper-layer files at mount time, and the
 #         markers exist by the time the loader requests the module list.
 SELF_ID="$MODULE_ID"
 if [ -f "$MODDIR/identity.env" ]; then
