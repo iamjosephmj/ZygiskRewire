@@ -33,9 +33,9 @@
           "unknown": "Sconosciuto"
         }
       },
-      "traceTitle": "Trace Log",
-      "traceRefresh": "Refresh",
-      "traceEmpty": "No events yet."
+      "traceTitle": "Log di tracciamento",
+      "traceRefresh": "Aggiorna",
+      "traceEmpty": "Nessun evento ancora"
     },
     "modules": {
       "title": "Moduli",

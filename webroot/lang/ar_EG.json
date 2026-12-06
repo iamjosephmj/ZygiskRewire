@@ -33,9 +33,9 @@
           "unknown": "غير معروف"
         }
       },
-      "traceTitle": "Trace Log",
-      "traceRefresh": "Refresh",
-      "traceEmpty": "No events yet."
+      "traceTitle": "سجل التتبع",
+      "traceRefresh": "تحديث",
+      "traceEmpty": "لا توجد أحداث بعد"
     },
     "modules": {
       "title": "الوحدات",

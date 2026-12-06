@@ -482,13 +482,16 @@ void daemon_start(void) {
           }
         }
 
-        /* INFO: One specialization request per app process start. The daemon does
-                  not know which modules the loader keeps for that process, so its
-                  own module list is what gets logged. Package names and module
-                  ids only: no paths. */
+        /* INFO: One request per app process start, sent before any injection
+                  decision and also for the zygote's own first request. The daemon
+                  does not know which modules the loader keeps for that process,
+                  so its own module list is what gets logged. Package names and
+                  module ids only: no paths. */
         char trace_process[PROCESS_NAME_MAX_LEN];
-        memcpy(trace_process, process, sizeof(trace_process));
-        trace_process[sizeof(trace_process) - 1] = '\0';
+        /* INFO: read_string does not terminate: copy only what was read. */
+        size_t trace_len = ((size_t)ret < sizeof(trace_process) - 1) ? (size_t)ret : sizeof(trace_process) - 1;
+        memcpy(trace_process, process, trace_len);
+        trace_process[trace_len] = '\0';
 
         char modules_list[256];
         size_t used = (size_t)snprintf(modules_list, sizeof(modules_list), "%s", "none");
@@ -504,7 +507,7 @@ void daemon_start(void) {
           }
         }
 
-        trace_log("app %s (uid %u): injected modules [%s]", trace_process, uid, modules_list);
+        trace_log("specialization: %s (uid %u): modules [%s]", trace_process, uid, modules_list);
 
         ret = write_uint32_t(client_fd, flags);
         ASSURE_SIZE_WRITE("GetProcessFlags", "flags", ret, sizeof(flags), break);

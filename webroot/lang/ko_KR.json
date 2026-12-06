@@ -33,9 +33,9 @@
           "unknown": "알 수 없음"
         }
       },
-      "traceTitle": "Trace Log",
-      "traceRefresh": "Refresh",
-      "traceEmpty": "No events yet."
+      "traceTitle": "추적 로그",
+      "traceRefresh": "새로고침",
+      "traceEmpty": "아직 이벤트가 없습니다"
     },
     "modules": {
       "title": "모듈",

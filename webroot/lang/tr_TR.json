@@ -33,9 +33,9 @@
           "unknown": "Bilinmiyor"
         }
       },
-      "traceTitle": "Trace Log",
-      "traceRefresh": "Refresh",
-      "traceEmpty": "No events yet."
+      "traceTitle": "İzleme günlüğü",
+      "traceRefresh": "Yenile",
+      "traceEmpty": "Henüz olay yok"
     },
     "modules": {
       "title": "Modüller",

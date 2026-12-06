@@ -33,9 +33,9 @@
           "unknown": "未知"
         }
       },
-      "traceTitle": "Trace Log",
-      "traceRefresh": "Refresh",
-      "traceEmpty": "No events yet."
+      "traceTitle": "追踪日志",
+      "traceRefresh": "刷新",
+      "traceEmpty": "暂无事件"
     },
     "modules": {
       "title": "模块",

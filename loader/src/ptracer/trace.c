@@ -46,7 +46,7 @@ static FILE *open_trace(void) {
     if (fd == -1) return NULL;
   }
 
-  FILE *file = fdopen(fd, "a");
+  FILE *file = fdopen(fd, "a+");
   if (file == NULL) close(fd);
 
   return file;
