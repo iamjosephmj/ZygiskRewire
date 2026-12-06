@@ -8,15 +8,17 @@ const lightTokens = {
   '--font': '#1B201E',
   '--desc': '#5C6562',
   '--icon': '#6F7875',
-  '--accent': '#0E8A78',
-  '--accent-soft': 'rgb(14 138 120 / 12%)',
+  /* INFO: Accent darkened from #0E8A78 so accent-coloured text clears 4.5:1 on the card (5.04)
+           and on the page background (4.56); the soft tint is derived from the same colour */
+  '--accent': '#0C7D6D',
+  '--accent-soft': 'rgb(12 125 109 / 12%)',
   '--on-accent': '#FFFFFF',
   '--status-ok': '#2F7D46',
   '--status-partial': '#9A7A16',
   '--status-fail': '#B3362F',
   '--status-unknown': '#6F7875',
   '--button': '#DDE2E0',
-  '--button-enabled': '#0E8A78',
+  '--button-enabled': '#0C7D6D',
   '--switch-knob': '#7A827F',
   '--desktop-navbar': '#FFFFFF',
   '--card-shadow': '0 1px 2px rgb(16 24 22 / 6%)'
