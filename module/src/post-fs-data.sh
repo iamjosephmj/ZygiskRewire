@@ -32,9 +32,9 @@ fi
 
 export TMP_PATH=@@TMP_PATH@@
 
-# INFO: We need to cleanup the module.prop to its default state before the monitor writes to it
-#         so that it never duplicates the module status in there.
-# INFO: A missing backup means a broken install: no output, boot continues
+# INFO: Restore module.prop to its default state before the monitor writes
+#         to it, so that it never duplicates the module status in there. A
+#         missing backup means a broken install: no output, boot continues
 #         normally with no injection.
 cp "$MODDIR/module.prop.bak" "$MODDIR/module.prop" 2>/dev/null || exit 0
 
@@ -46,9 +46,11 @@ cp "$MODDIR/module.prop.bak" "$MODDIR/module.prop" 2>/dev/null || exit 0
 PAYLOAD="$MODDIR/payload"
 [ -f "$PAYLOAD/identity.props" ] || exit 0
 
-rm -rf "$TMP_PATH"
-mkdir -p "$TMP_PATH/bin" "$TMP_PATH/ovl/lib64" "$TMP_PATH/ovl/lib"
-chmod 700 "$TMP_PATH"
+# INFO: Runtime-dir setup fails silently like every other boot-side path:
+#         no output, boot continues normally with no injection.
+rm -rf "$TMP_PATH" 2>/dev/null || exit 0
+mkdir -p "$TMP_PATH/bin" "$TMP_PATH/ovl/lib64" "$TMP_PATH/ovl/lib" 2>/dev/null || exit 0
+chmod 700 "$TMP_PATH" 2>/dev/null || exit 0
 
 # INFO: Fail-safe verification. identity.props is STRICT key=value split on
 #         '=' (no spaces). The sha256 keys carry the payload-relative path, so
@@ -66,7 +68,10 @@ MODULE_ID=$(sed -n 's/^id=//p' "$MODDIR/module.prop" 2>/dev/null) || exit 0
 
 # INFO: A truncated or empty identity.props must not verify vacuously — the
 #         id key is mandatory; if it was never seen the payload is foreign.
+#         An id-only manifest must not verify vacuously either: at least one
+#         sha256 entry has to have been checked.
 ID_SEEN=""
+SHA_SEEN=""
 while IFS= read -r line || [ -n "$line" ]; do
   key="${line%%=*}"
   value="${line#*=}"
@@ -77,10 +82,12 @@ while IFS= read -r line || [ -n "$line" ]; do
       ;;
     *.sha256)
       echo "$value  ${key%.sha256}" | sha256sum -c - >/dev/null 2>&1 || exit 0
+      SHA_SEEN=1
       ;;
   esac
 done < identity.props
 [ -n "$ID_SEEN" ] || exit 0
+[ -n "$SHA_SEEN" ] || exit 0
 
 # INFO: Stage the verified payload. Binaries land flat in bin/ under their
 #         installed names (the monitor re-execs ./bin/... from $TMP_PATH as
@@ -88,9 +95,41 @@ done < identity.props
 #         moves: the module-dir payload is the persistent install; the
 #         tmpfs runtime tree is the exec/overlay source for this session and
 #         wipes at reboot.
-cp lib64/* "$TMP_PATH/ovl/lib64/" 2>/dev/null || exit 0
-cp lib/* "$TMP_PATH/ovl/lib/" 2>/dev/null || exit 0
-cp @@DAEMON_BIN@@32 @@DAEMON_BIN@@64 @@PTRACER_BIN@@32 @@PTRACER_BIN@@64 "$TMP_PATH/bin/" 2>/dev/null || exit 0
+# INFO: The copy list is the verified manifest itself, nothing else: a key
+#         under lib64/ or lib/ lands at $TMP_PATH/ovl/<key> (minus the
+#         .sha256 suffix), a flat key lands at $TMP_PATH/bin/<name>. Unlisted
+#         files in the module dir can therefore never reach the runtime tree,
+#         and any key outside that layout bails. Both bitness loader dirs must
+#         yield at least one file or the stub bails: each bitness has its own
+#         loader, and a missing one must never mount a one-sided overlay.
+LIB64_STAGED=""
+LIB_STAGED=""
+while IFS= read -r line || [ -n "$line" ]; do
+  key="${line%%=*}"
+  case "$key" in
+    lib64/*.sha256)
+      keypath="${key%.sha256}"
+      name="${keypath#lib64/}"
+      case "$name" in */*) exit 0 ;; esac
+      cp "$keypath" "$TMP_PATH/ovl/lib64/$name" 2>/dev/null || exit 0
+      LIB64_STAGED=1
+      ;;
+    lib/*.sha256)
+      keypath="${key%.sha256}"
+      name="${keypath#lib/}"
+      case "$name" in */*) exit 0 ;; esac
+      cp "$keypath" "$TMP_PATH/ovl/lib/$name" 2>/dev/null || exit 0
+      LIB_STAGED=1
+      ;;
+    *.sha256)
+      name="${key%.sha256}"
+      case "$name" in */*) exit 0 ;; esac
+      cp "$name" "$TMP_PATH/bin/$name" 2>/dev/null || exit 0
+      ;;
+  esac
+done < identity.props
+[ -n "$LIB64_STAGED" ] || exit 0
+[ -n "$LIB_STAGED" ] || exit 0
 chmod 755 "$TMP_PATH/bin/"* 2>/dev/null || exit 0
 
 # INFO: Stage third-party module libraries (foreign injected modules living

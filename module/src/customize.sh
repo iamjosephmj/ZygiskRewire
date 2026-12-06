@@ -142,7 +142,7 @@ mv "$TMPDIR/sepolicy.rule" "$MODPATH"
 #         install time is the one place a loud failure is acceptable; the
 #         boot stub stays silent on the same corruption.
 ui_print "- Extracting runtime payload"
-unzip -o "$ZIPFILE" 'payload/*' -x '*.sha256' -d "$MODPATH" >&2
+unzip -o "$ZIPFILE" "payload/*" -x "*.sha256" -d "$MODPATH" >&2
 if [ ! -f "$MODPATH/payload/identity.props" ]; then
   ui_print "*********************************************************"
   ui_print "! Runtime payload missing from zip!"
@@ -152,7 +152,10 @@ fi
 
 PAYLOAD="$MODPATH/payload"
 cd "$PAYLOAD" || abort "! Cannot enter payload dir"
+# INFO: Both counters are mandatory: an id-only manifest would verify
+#         vacuously, so zero digest entries is just as fatal as a missing id.
 ID_SEEN=""
+SHA_SEEN=""
 while IFS= read -r line || [ -n "$line" ]; do
   key="${line%%=*}"
   value="${line#*=}"
@@ -172,6 +175,7 @@ while IFS= read -r line || [ -n "$line" ]; do
         ui_print "! This zip may be corrupted, please try downloading again"
         abort    "*********************************************************"
       fi
+      SHA_SEEN=1
       ;;
   esac
 done < identity.props
@@ -180,7 +184,13 @@ if [ -z "$ID_SEEN" ]; then
   ui_print "! Payload identity.props carries no id!"
   abort    "*********************************************************"
 fi
-cd "$MODPATH"
+if [ -z "$SHA_SEEN" ]; then
+  ui_print "*********************************************************"
+  ui_print "! Payload identity.props carries no file digests!"
+  ui_print "! Refusing to install an unverifiable payload"
+  abort    "*********************************************************"
+fi
+cd "$MODPATH" || abort "! Cannot return to module dir"
 
 mkdir "$MODPATH/webroot"
 

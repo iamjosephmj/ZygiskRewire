@@ -10,8 +10,11 @@
 #   payload/lib/<ID_LIB_NAME>      32-bit loader
 #   payload/identity.props         id=<ID_MOD_ID> + one <name>.sha256=<hex> per file
 #
-# One ABI per bitness is staged (default: the arm pair). Two ABIs of the same
-# bitness is a hard error — their installed names would overwrite each other.
+# Exactly one ABI per bitness is staged, and both bitnesses are required
+# (default: the arm pair): the boot stub stages and the monitor opens both
+# bitnesses unconditionally, so a single-bitness payload would silently never
+# inject on the missing bitness. Two ABIs of the same bitness is a hard error
+# — their installed names would overwrite each other.
 #
 # Usage: scripts/stage_payload.sh <MODULE_STAGING_DIR> [ABI...]
 #   <MODULE_STAGING_DIR> is the module staging dir (e.g. build/module/release)
@@ -34,7 +37,15 @@ identity_of() {
   local mk="${IDENTITY_MK:-$REPO_ROOT/build/identity.mk}"
   sed -n "s/^$1 := //p" "$mk"
 }
-bits_of() { case "$1" in arm64-v8a | x86_64) echo 64 ;; *) echo 32 ;; esac; }
+# INFO: An unknown ABI token is rejected outright — silently mapping it to
+#         32-bit would stage a wrongly-named payload instead of failing.
+bits_of() {
+  case "$1" in
+    arm64-v8a | x86_64) echo 64 ;;
+    armeabi-v7a | x86) echo 32 ;;
+    *) die "unknown ABI: $1" ;;
+  esac
+}
 
 # --- Validate the identity and the staged build outputs (write nothing yet) ---
 
@@ -46,6 +57,9 @@ ID_LIB_NAME="$(identity_of ID_LIB_NAME)"
   && [ -n "$ID_LIB_NAME" ] \
   || die "identity.mk is missing ID_MOD_ID/ID_DAEMON_BIN/ID_PTRACER_BIN/ID_LIB_NAME"
 
+# INFO: Every ABI passes the bitness checks before any file-existence check,
+#         so the diagnostic names the root cause: a bad ABI set is reported
+#         even when its build outputs are missing too.
 SEEN_BITS=""
 for abi in "${ABIS[@]}"; do
   bits="$(bits_of "$abi")"
@@ -53,6 +67,14 @@ for abi in "${ABIS[@]}"; do
     *" $bits "*) die "two ABIs of the same bitness requested ($abi); their installed names would overwrite each other" ;;
   esac
   SEEN_BITS="$SEEN_BITS $bits"
+done
+case "$SEEN_BITS" in
+  " 32 64" | " 64 32") ;;
+  *) die "payload must cover both bitnesses (32 and 64), got:${SEEN_BITS:- none}" ;;
+esac
+
+for abi in "${ABIS[@]}"; do
+  bits="$(bits_of "$abi")"
   for f in "bin/$abi/${ID_DAEMON_BIN}${bits}" \
            "bin/$abi/${ID_PTRACER_BIN}${bits}" \
            "lib/$abi/${ID_LIB_NAME}"; do
@@ -81,7 +103,10 @@ copy_out() { # $1 = staged source, $2 = payload-relative destination, $3 = kind 
   printf '%s.sha256=%s\n' "$2" "$(sha256sum "$OUT/$2" | cut -d ' ' -f1)" >> "$PROPS"
 }
 
-# Stable ordering: 64-bit family first, then 32-bit; daemon, ptracer, loader.
+# INFO: Staging order follows the ABI argument order (default: arm64-v8a,
+#         then armeabi-v7a — not a bitness sort); per ABI: daemon, ptracer,
+#         loader. The order is fixed per invocation, so identity.props is
+#         deterministic.
 for abi in "${ABIS[@]}"; do
   bits="$(bits_of "$abi")"
   copy_out "bin/$abi/${ID_DAEMON_BIN}${bits}" "${ID_DAEMON_BIN}${bits}" bin
