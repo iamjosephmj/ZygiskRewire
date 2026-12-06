@@ -32,8 +32,9 @@ the monitor and the daemon, viewed from the Actions tab.
 
 - Monitor (ptracer): monitor started; zygote64/32 connected; zygote64/32
   injected; monitor stopping/exiting.
-- Daemon (zygiskd): per specialization request: `app <package> (uid N):
-  injected modules [<ids>]`; companion connections; errors.
+- Daemon (zygiskd): per specialization request: `specialization: <package>
+  (uid N): modules [<ids>]` (fires before any injection decision, including
+  the zygote's own first request); companion connections; errors.
 - No secrets beyond what the daemon already knows; package names only
   (no paths, no identity strings).
 
