@@ -48,6 +48,7 @@
 - [🧬 The system-library mimic](#-the-system-library-mimic)
 - [🕵️ Manager detection, without PackageManager](#%EF%B8%8F-manager-detection-without-packagemanager)
 - [🧪 The validation module](#-the-validation-module)
+- [📟 The WebUI](#-the-webui)
 - [🛠️ Build & install](#%EF%B8%8F-build--install)
 - [⚠️ What a determined detector can still see](#%EF%B8%8F-what-a-determined-detector-can-still-see)
 - [📚 Documentation](#-documentation)
@@ -95,6 +96,7 @@ next build:
 | IPC | daemon + controller socket names, state-file name |
 | Kernel | SELinux type, log tags |
 | Delivery | payload file names + `identity.props` (id + per-file sha256), shipped inside the zip |
+| Integrity | `misaki.sig` — a whole-module Ed25519 signature (public key embedded) ships in every release zip |
 
 ## 🥾 How a boot works
 
@@ -188,11 +190,42 @@ persistent until dismissed) in its two target detector apps — and nothing
 anywhere else. It doubles as the starter template for writing modules against
 ZygiskRewire.
 
+## 📟 The WebUI
+
+KernelSU manager → module → **WebUI** opens a four-page panel served straight
+from the module dir — no app, no network:
+
+- **Home** — module version, root implementation, per-bitness zygote
+  injection status with semantic status dots.
+- **Modules** — every third-party module the daemon is serving, per bitness.
+- **Actions** — monitor state plus a live **trace log**: every specialization
+  the module handles, with package name and injected module list, read from
+  the runtime dir (`/dev/<id>/trace.log`, capped ring file, wiped at reboot).
+  Status-only by design — start/stop stays a root-shell affair.
+- **Settings** — language, dark/light/amoled/system themes, fullscreen and
+  system-font toggles.
+
+All reads go through the manager's root bridge; nothing phones home, and the
+panel exists only while it is open.
+
+
+
 ## 🛠️ Build & install
+
+**Prebuilt:** grab the signed zip from
+[Releases](https://github.com/iamjosephmj/ZygiskRewire/releases/latest) —
+every release zip carries a whole-module Ed25519 signature (`misaki.sig`,
+public key embedded) so tampering is detectable. Verify before flashing:
+
+```sh
+sha256sum SysConfig-*-release.zip
+```
+
+**From source:**
 
 ```sh
 make identity                  # mint this build's random identity
-make release                   # the module zip alone, payload included
+make release                   # the module zip alone, payload included, signed
 ```
 
 `make identity` has to come first: `common.mk` reads `build/identity.mk` at
