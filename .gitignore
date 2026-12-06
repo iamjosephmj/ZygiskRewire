@@ -6,3 +6,7 @@ build
 
 # Generated per-build identity (Task 1 scripts/gen_identity.sh output)
 module/identity.env
+
+# Module signing material (never commit)
+module/private_key
+module/public_key
