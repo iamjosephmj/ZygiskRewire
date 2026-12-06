@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZygiskRewire WebUI v3 — app-centric mock</title>
+<style>
+:root{--bg:#121716;--card:#1A201F;--card2:#151B1A;--line:#26302E;--line2:#33413E;--ink:#E6ECEA;--ink2:#8FA09B;--ink3:#5E6E69;--accent:#3FBFA9;--accent-dim:#2A7F71;--accent-soft:rgba(63,191,169,.12);--ok:#4CBB6A;--ok-soft:rgba(76,187,106,.14);--warn:#D4A72C;--warn-soft:rgba(212,167,44,.14);--bad:#E5534B;--bad-soft:rgba(229,83,75,.14);--idle:#3A4744;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box;margin:0}html,body{height:100%}
+body{background:#070A09;color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.5;display:grid;grid-template-columns:390px minmax(280px,400px);justify-content:center;align-items:stretch;padding:28px 16px 60px;gap:24px}
+@media (max-width:860px){body{grid-template-columns:390px}.notes{display:none}}
+.phone{width:390px;height:800px;background:var(--bg);border:1px solid #2C3835;border-radius:30px;padding:12px 12px 0;position:relative;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.6);flex-shrink:0}
+.phone::before{content:"";position:absolute;top:0;left:50%;transform:translateX(-50%);width:120px;height:24px;background:#070A09;border-radius:0 0 15px 15px;z-index:20}
+.status{height:30px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;font-family:var(--mono);font-size:11px;color:var(--ink3)}
+.app{display:flex;flex-direction:column;height:calc(100% - 30px)}
+.views{flex:1;overflow-y:auto;overflow-x:hidden;padding:6px 2px 8px;scrollbar-width:none}.views::-webkit-scrollbar{display:none}
+.view{display:none;flex-direction:column;gap:12px;padding:2px 2px 10px}.view.sel{display:flex}
+.nav{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);padding:6px 6px 16px;background:var(--bg)}
+.nav button{appearance:none;-webkit-appearance:none;background:none;border:0;outline-offset:2px;color:var(--ink3);font:inherit;font-size:11px;line-height:1;padding:8px 0 4px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:0}
+.nav button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:10px}
+.nav button svg{flex-shrink:0;display:block}
+.nav button.sel{color:var(--accent)}
+.nav button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.hd{display:flex;align-items:center;justify-content:space-between;padding:8px 4px 0}
+.hd .t{font-size:20px;font-weight:600;letter-spacing:-.01em}.hd .s{font-family:var(--mono);font-size:11px;color:var(--ink3)}
+.hd .back{background:none;border:0;color:var(--accent);font:inherit;font-size:13px;cursor:pointer;padding:4px 8px 4px 0;display:flex;align-items:center;gap:4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}.card.tight{padding:12px}
+.mono{font-family:var(--mono)}
+.pulse{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-right:7px;vertical-align:1px}
+.pulse.beat{animation:beat .6s ease-out}@keyframes beat{0%{box-shadow:0 0 0 0 rgba(63,191,169,.7)}100%{box-shadow:0 0 0 10px rgba(63,191,169,0)}}
+.btn{appearance:none;-webkit-appearance:none;font:inherit;font-size:12.5px;line-height:1.2;color:var(--ink);background:var(--card2);border:1px solid var(--line2);border-radius:9px;padding:8px 12px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.btn:hover{border-color:var(--accent-dim)}
+.btn.acc{background:var(--accent);color:#0C100F;border-color:var(--accent);font-weight:600}.btn.on{border-color:var(--accent);color:var(--accent)}.btn.danger{border-color:var(--bad);color:var(--bad)}
+.row{display:flex;gap:8px;align-items:center}.row.between{justify-content:space-between}.grow{flex:1}
+.sec{font-size:12px;color:var(--ink3);padding:10px 6px 0;display:flex;justify-content:space-between;align-items:baseline}
+.gcap{font-size:11.5px;color:var(--ink3);margin-top:6px}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:0}.dot.ok{background:var(--ok)}.dot.bad{background:var(--bad)}.dot.idle{background:var(--idle)}.dot.acc{background:var(--accent)}
+
+/* HOME */
+.hero{display:grid;grid-template-columns:96px 1fr;gap:14px;align-items:center}
+.ring{width:96px;height:96px;position:relative}.ring svg{transform:rotate(-90deg)}
+.ring .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring .n{font-family:var(--mono);font-size:24px;color:var(--accent);line-height:1}.ring .l{font-size:10px;color:var(--ink3);margin-top:2px}
+.hero .h{font-size:15px;font-weight:600;margin-bottom:3px}.hero .d{font-size:12.5px;color:var(--ink2)}
+.hero .kv{display:flex;gap:14px;margin-top:9px;font-size:11.5px;color:var(--ink3)}.hero .kv b{color:var(--ink);font-weight:500;font-family:var(--mono)}
+
+.filters{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 0 4px}.filters::-webkit-scrollbar{display:none}
+.flt{flex:1;min-width:96px;background:var(--card);border:1px solid var(--line);border-radius:11px;padding:9px 11px;cursor:pointer;text-align:left;transition:border-color .2s}
+.flt .n{font-family:var(--mono);font-size:17px;line-height:1.1}.flt .l{font-size:11px;color:var(--ink3);margin-top:2px}
+.flt.on{border-color:var(--accent);background:var(--accent-soft)}.flt.on .n{color:var(--accent)}
+.flt.deny.on{border-color:var(--bad);background:var(--bad-soft)}.flt.deny.on .n{color:var(--bad)}
+
+.watch{border-color:var(--accent-dim)}
+.watch .mini{height:34px;overflow:hidden;border-radius:7px;background:#0E1312;border:1px solid var(--line);margin-top:8px}
+.watch .mini canvas{display:block;width:100%;height:100%}
+
+.apps{display:flex;flex-direction:column}
+.arow{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:10px 6px;border-bottom:1px solid var(--line);cursor:pointer;font-size:13.5px}
+.arow:last-child{border-bottom:0}.arow:hover{background:var(--card2)}.arow:active{background:var(--accent-soft)}
+.arow .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.arow .ts{font-family:var(--mono);font-size:11px;color:var(--ink3);white-space:nowrap}
+.arow .st{font-size:12px;min-width:62px;text-align:right;white-space:nowrap}
+.st.inj{color:var(--accent)}.st.dny{color:var(--bad)}.st.idle{color:var(--ink3)}
+.arow.more:hover{background:var(--card2)}
+.arow .pin{width:14px;height:14px;border-radius:3px;border:1px solid var(--line2);display:inline-block;margin-right:8px;vertical-align:-2px;cursor:pointer}
+.arow .pin.on{background:var(--accent);border-color:var(--accent)}
+
+/* APP DETAIL */
+.act{display:flex;gap:2px;margin:4px 0 2px;height:44px;align-items:flex-end}
+.act i{flex:1;background:var(--accent);border-radius:2px;opacity:.85;min-height:4px}
+.act i.d{background:var(--bad)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;font-size:12.5px;margin-top:10px}
+.kv .k{color:var(--ink3)}.kv .v{font-family:var(--mono);font-size:12px}
+.mlist{display:flex;flex-direction:column;margin-top:4px}
+.mlist .m{display:grid;grid-template-columns:1fr auto;gap:8px;padding:8px 2px;border-bottom:1px solid var(--line);font-size:13px}
+.mlist .m:last-child{border-bottom:0}
+.maps{display:flex;flex-direction:column;max-height:170px;overflow-y:auto}
+.maps .m{display:grid;grid-template-columns:1fr auto;gap:8px;padding:6px 2px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:11px}
+.maps .m:last-child{border-bottom:0}.maps .m .p{color:var(--ink2);word-break:break-all}.maps .m .p.mine{color:var(--accent)}.maps .m .f{color:var(--ink3);white-space:nowrap}.maps .m.sys .p{color:var(--ink3)}
+.maphd{display:flex;gap:14px;font-size:11.5px;color:var(--ink3);margin-bottom:4px;flex-wrap:wrap}.maphd b{color:var(--ink2);font-weight:500;font-family:var(--mono)}
+.tlog{font-family:var(--mono);font-size:11.5px;line-height:1.7;background:#0E1312;border:1px solid var(--line);border-radius:9px;padding:10px 12px;color:var(--ink2);max-height:140px;overflow-y:auto}
+.tlog .tm{color:var(--ink3)}.tlog .inj{color:var(--accent)}.tlog .dny{color:var(--bad)}
+
+/* STREAM */
+.ribbon{height:70px;overflow:hidden;border-radius:9px;background:#0E1312;border:1px solid var(--line)}.ribbon canvas{display:block;width:100%;height:100%}
+.rleg{display:flex;gap:14px;font-size:11.5px;color:var(--ink2);margin-top:8px}.rleg i{display:inline-block;width:6px;height:13px;border-radius:2px;margin-right:5px;vertical-align:-2px}
+.term{font-family:var(--mono);font-size:11.5px;line-height:1.7;background:#0E1312;border:1px solid var(--line);border-radius:9px;padding:10px 12px;color:var(--ink2);height:200px;overflow-y:auto}
+.term .tm{color:var(--ink3)}.term .inj{color:var(--accent)}.term .dny{color:var(--bad)}.term .sys{color:var(--ink)}.term .enter{animation:enter .3s ease-out}@keyframes enter{from{opacity:0;transform:translateY(4px)}}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chip{font-size:11.5px;padding:4px 10px;border-radius:999px;border:1px solid var(--line2);color:var(--ink2);cursor:pointer;user-select:none}.chip.sel{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+
+/* MODULES */
+.mx{width:100%;border-collapse:collapse;font-size:13px}.mx th{font-weight:500;color:var(--ink3);text-align:left;padding:6px 6px;border-bottom:1px solid var(--line);font-size:11.5px}.mx td{padding:9px 6px;border-bottom:1px solid var(--line)}.mx td.c{text-align:center}
+.cell{display:inline-grid;place-items:center;min-width:36px;height:23px;border-radius:6px;font-family:var(--mono);font-size:11px;cursor:pointer}.cell.ok{background:var(--ok-soft);color:var(--ok)}.cell.bad{background:var(--bad-soft);color:var(--bad)}.cell.srv{background:var(--accent-soft);color:var(--accent)}.cell.no{background:var(--idle);color:var(--ink3)}
+.autopsy{font-family:var(--mono);font-size:11.5px;line-height:1.65;background:#0E1312;border:1px solid var(--line);border-radius:9px;padding:10px 12px;color:var(--ink2);margin-top:10px;white-space:pre-wrap}.autopsy .e{color:var(--bad)}.autopsy .k{color:var(--ink3)}
+.ck .i{display:grid;grid-template-columns:20px 1fr;gap:10px;align-items:center;padding:8px 2px;border-bottom:1px solid var(--line);font-size:13px}.ck .i:last-child{border-bottom:0}.ck .i .m{font-family:var(--mono)}.ck .i .m.ok{color:var(--ok)}.ck .i .m.wr{color:var(--warn)}.ck .i .lab b{font-weight:500}.ck .i .lab span{color:var(--ink2);font-size:12px;display:block}
+
+/* MORE */
+.dgrid{display:flex;flex-wrap:wrap;gap:7px}.dchip{font-size:12px;padding:6px 10px;border-radius:9px;border:1px solid var(--line2);color:var(--ink2);cursor:pointer}.dchip.denied{color:var(--bad);border-color:var(--bad);text-decoration:line-through}
+.preset{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:9px 2px;border-bottom:1px solid var(--line);font-size:13px}.preset:last-child{border-bottom:0}.preset .c{font-size:11.5px;color:var(--ink3)}
+.env{display:grid;grid-template-columns:1fr 1fr;gap:8px}.env .b{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}.env .b .k{font-size:10.5px;color:var(--ink3)}.env .b .v{font-size:13px;margin-top:2px}.env .b .v.mono{font-size:12px}.env .b.wrn{border-color:var(--warn)}.env .b.wrn .v{color:var(--warn)}
+.toast{position:absolute;left:50%;bottom:90px;transform:translateX(-50%) translateY(20px);background:#0C100F;border:1px solid var(--line2);color:var(--ink);font-size:12.5px;padding:9px 16px;border-radius:999px;opacity:0;transition:all .25s;pointer-events:none;z-index:30;white-space:nowrap}.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.notes{align-self:start;position:sticky;top:28px}.notes h1{font-size:20px;font-weight:600;margin-bottom:6px}.notes p{font-size:13px;color:var(--ink2);margin-bottom:18px;max-width:60ch}
+.notes .n{border-left:2px solid var(--line2);padding:2px 0 2px 14px;margin-bottom:16px}.notes .n b{display:block;font-size:13px;font-weight:600;margin-bottom:3px}.notes .n span{font-size:12.5px;color:var(--ink2)}.notes .n.teal{border-color:var(--accent)}
+.notes .tag{display:inline-block;font-family:var(--mono);font-size:10.5px;color:var(--accent);border:1px solid var(--accent-dim);border-radius:999px;padding:2px 8px;margin-bottom:6px}
+@media (max-width:900px){.notes{display:none}}
+</style>
+</head>
+<body>
+<div class="phone"><div class="status"><span>9:41</span><span>KSU · v1.0.0</span></div><div class="app">
+<div class="views">
+
+<!-- HOME -->
+<div class="view sel" id="v-home">
+  <div class="hd"><div class="t">SysConfig</div><div class="s">646 · KSU Next</div></div>
+  <div class="card hero">
+    <div class="ring"><svg width="96" height="96" viewBox="0 0 96 96"><circle cx="48" cy="48" r="41" fill="none" stroke="var(--idle)" stroke-width="7"/><circle cx="48" cy="48" r="41" fill="none" stroke="var(--accent)" stroke-width="7" stroke-linecap="round" stroke-dasharray="257.6"/></svg><div class="c"><div class="n">148</div><div class="l">apps gated</div></div></div>
+    <div><div class="h">Injected and tracing</div><div class="d">Both zygotes live. No restarts this boot.</div><div class="kv"><span><b>64</b> ok</span><span><b>32</b> ok</span><span>overlay <b>clean</b></span></div></div>
+  </div>
+  <div class="filters">
+    <div class="flt on" data-f="all"><div class="n">148</div><div class="l">through the gate</div></div>
+    <div class="flt deny" data-f="dny"><div class="n">3</div><div class="l">denied</div></div>
+    <div class="flt" data-f="idle"><div class="n">9</div><div class="l">idle</div></div>
+  </div>
+  <div class="card tight watch" id="watchCard" style="display:none">
+    <div class="row between"><div class="row"><span class="dot acc"></span><b style="font-size:13.5px" id="wName">Roblox</b><span class="mono" style="font-size:11px;color:var(--ink3)">watching</span></div><button class="btn" id="unwatch" style="padding:4px 10px;font-size:11.5px">Unpin</button></div>
+    <div class="mini"><canvas id="wMini" width="700" height="68"></canvas></div>
+    <div class="gcap">Launch the app and watch its specialization land live.</div>
+  </div>
+  <div class="card tight"><div class="apps" id="apps"></div></div>
+</div>
+
+<!-- APP DETAIL -->
+<div class="view" id="v-app">
+  <div class="hd"><button class="back" data-go="v-home">‹ Home</button><div class="s" id="aU">uid 10209</div></div>
+  <div class="row between" style="padding:0 4px"><div><div style="font-size:19px;font-weight:600" id="aName">YouTube</div><div class="mono" style="font-size:11px;color:var(--ink3)" id="aPkg">com.google.android.youtube</div></div><button class="btn" id="aPin">Pin</button></div>
+  <div class="card tight">
+    <div class="row between" style="margin-bottom:6px"><span style="font-size:13px">Activity since boot</span><span class="mono" style="font-size:11px;color:var(--ink3)"><b id="aCount" style="color:var(--ink)">14</b> × specialized · last <span id="aLast">now</span></span></div>
+    <div class="act" id="aAct"></div>
+    <div class="kv"><span class="k">status</span><span class="v" id="aSt"><span class="dot acc"></span>injected</span><span class="k">first seen</span><span class="v" id="aFirst">00:00:19</span><span class="k">modules</span><span class="v" id="aMods">integrity-box</span><span class="k">maps</span><span class="v"><span id="aMaps">3</span> module libs · <span style="color:var(--ok)">0</span> from /data/adb</span></div>
+    <div class="row" style="margin-top:12px"><button class="btn danger grow" id="aDeny">Deny this app</button><button class="btn grow" id="aInspect">Inspect maps</button></div>
+  </div>
+  <div class="card tight" id="aMapsCard" style="display:none"><div class="maphd"><span><b>42</b> maps</span><span><b>full</b> RELRO</span><span><b>0</b> text relocs</span></div><div class="maps" id="aMapList"></div><div class="gcap">Rendered from this app's /proc/&lt;pid&gt;/maps — what a detector reads.</div></div>
+  <div class="card tight"><div style="font-size:13px;margin-bottom:6px">This app's trace</div><div class="tlog" id="aLog"></div></div>
+</div>
+
+<!-- STREAM -->
+<div class="view" id="v-stream">
+  <div class="hd"><div class="t">Stream</div><div class="s"><span class="pulse" id="hb"></span>tracing</div></div>
+  <div class="card tight"><div class="ribbon"><canvas id="ribbon" width="700" height="140"></canvas></div><div class="rleg"><span><i style="background:var(--accent)"></i>specialized</span><span><i style="background:var(--bad)"></i>denied</span><span><i style="background:var(--ink3)"></i>companion</span></div><div class="row" style="margin-top:10px"><button class="btn on" id="pause">Pause</button><button class="btn" id="clear">Clear</button><button class="btn grow" id="copy">Copy diagnostics</button></div></div>
+  <div class="card tight"><div class="row between" style="margin-bottom:8px"><span style="font-size:13px">Trace</span><span class="mono" style="font-size:11px;color:var(--ink3)" id="cnt">14 lines</span></div><div class="chips" id="chips"><span class="chip sel" data-f="all">all</span><span class="chip" data-f="inj">injected</span><span class="chip" data-f="dny">denied</span><span class="chip" data-f="sys">monitor</span></div><div class="term" id="term" style="margin-top:8px"></div></div>
+  <div class="card tight"><div class="row between"><div><div style="font-size:13px">Monitor</div><div style="font-size:11.5px;color:var(--ink3)">Stop and restart ask before running.</div></div><div class="row"><button class="btn">Stop</button><button class="btn acc" id="restart">Restart</button></div></div></div>
+</div>
+
+<!-- MODULES -->
+<div class="view" id="v-modules">
+  <div class="hd"><div class="t">Modules</div><div class="s">4 · 1 failing</div></div>
+  <div class="card tight"><table class="mx"><thead><tr><th>Module</th><th class="c">64</th><th class="c">32</th><th class="c">Apps</th></tr></thead><tbody id="mx"></tbody></table><div class="autopsy" id="autopsy" style="display:none"></div><div class="gcap">Tap a red cell for the loader's reason.</div></div>
+  <div class="card tight"><div class="row between" style="margin-bottom:4px"><span style="font-size:13px">Test my setup</span><button class="btn" id="test">Run</button></div><div class="ck" id="selftest"></div></div>
+</div>
+
+<!-- MORE -->
+<div class="view" id="v-more">
+  <div class="hd"><div class="t">More</div><div class="s"></div></div>
+  <div class="card tight"><div class="sec" style="padding:0 0 8px">Denylist</div><div class="dgrid" id="deny"></div><div class="sec" style="padding:12px 0 2px">Presets</div>
+    <div class="preset"><div>Banking apps <div class="c">3 installed match</div></div><button class="btn" data-preset>Apply</button></div>
+    <div class="preset"><div>Integrity checks <div class="c">Play Integrity, SafetyCore</div></div><button class="btn" data-preset>Apply</button></div>
+    <div class="preset"><div>Anti-cheat games <div class="c">Roblox, Fortnite, PUBG</div></div><button class="btn" data-preset>Apply</button></div></div>
+  <div class="card tight"><div class="sec" style="padding:0 0 8px">Stealth posture <span class="mono" style="font-size:11px;color:var(--ok)">all clear</span></div><div class="ck">
+    <div class="i"><span class="m ok">✓</span><span class="lab"><b>Solist</b><span>loader invisible to dl_iterate_phdr</span></span></div>
+    <div class="i"><span class="m ok">✓</span><span class="lab"><b>Mapped paths</b><span>all module libs present as /system/lib64</span></span></div>
+    <div class="i"><span class="m ok">✓</span><span class="lab"><b>/proc/mounts</b><span>no overlay after boot settles</span></span></div>
+    <div class="i"><span class="m wr">!</span><span class="lab"><b>TracerPid of init</b><span>inherent to the ptrace architecture</span></span></div></div></div>
+  <div class="card tight"><div class="sec" style="padding:0 0 8px">Environment</div><div class="env">
+    <div class="b"><div class="k">Root</div><div class="v">KernelSU Next</div></div><div class="b"><div class="k">ksud</div><div class="v mono">3.4.2</div></div>
+    <div class="b"><div class="k">susfs</div><div class="v mono">1.5.3+</div></div><div class="b"><div class="k">SELinux</div><div class="v mono">enforcing</div></div>
+    <div class="b wrn" style="grid-column:1/-1"><div class="k">Other Zygisk implementations</div><div class="v">Magisk built-in Zygisk is enabled — conflict</div></div></div></div>
+  <div class="card tight"><div class="sec" style="padding:0 0 8px">Trace verbosity</div><div class="chips"><span class="chip">Minimal</span><span class="chip sel">Normal</span><span class="chip">Verbose</span></div><div class="gcap" style="margin-top:10px">Keep trace across reboots <span class="mono" style="float:right;color:var(--ink3)">off</span></div></div>
+</div>
+
+</div>
+<nav class="nav">
+  <button class="sel" data-v="v-home"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 4l8 7.5V20a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>Home</button>
+  <button data-v="v-stream"><svg viewBox="0 0 24 24"><path d="M3 12h4l2-6 3 12 2.5-6H21"/></svg>Stream</button>
+  <button data-v="v-modules"><svg viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>Modules</button>
+  <button data-v="v-more"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="19" r="1.3"/></svg>More</button>
+</nav>
+</div><div class="toast" id="toast"></div></div>
+
+<div class="notes">
+  <h1>WebUI v3 — app-centric</h1>
+  <p>The gate diagram is gone. Home is now the apps themselves, sorted by recency; the gate survives as three filter counters. Tap any app row for its detail screen. Pin an app to watch it live.</p>
+  <span class="tag">Home</span>
+  <div class="n teal"><b>Scales to any app count</b><span>Each row: name · last seen · status word. Counters filter the list. Pin (the small square) promotes an app to the live Watch card.</span></div>
+  <span class="tag">App detail</span>
+  <div class="n teal"><b>Per-app monitoring</b><span>Activity ticks since boot, first-seen, modules injected into <i>this</i> app, its own trace, deny toggle, and maps on demand.</span></div>
+  <span class="tag">Watch</span>
+  <div class="n"><b>The debug workflow</b><span>Pin Roblox, launch it, see the specialization land on the mini-ribbon in real time.</span></div>
+  <span class="tag">Tabs</span>
+  <div class="n"><b>Four, not five</b><span>Inspect and Denylist folded into the app row — Home · Stream · Modules · More.</span></div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const APPS=[
+ {p:'com.android.vending',n:'Play Store',live:1,u:10159,t:0,c:22},{p:'com.android.systemui',n:'System UI',live:1,u:10233,t:0,c:4},
+ {p:'com.google.android.gms',n:'Play Services',live:1,u:10165,t:1,c:31},{p:'com.roblox.client',n:'Roblox',live:1,u:10307,t:12,c:3,den:1},
+ {p:'com.whatsapp',n:'WhatsApp',live:1,u:10201,t:58,c:6},{p:'com.google.android.apps.nexuslauncher',n:'Launcher',live:1,u:10232,t:2,c:2},
+ {p:'com.android.chrome',n:'Chrome',live:1,u:10189,t:240,c:14},{p:'com.google.android.youtube',n:'YouTube',live:0,u:10209,t:900,c:9},
+ {p:'de.number26.android',n:'N26',live:0,u:10301,t:1800,c:1,den:1},{p:'com.spotify.music',n:'Spotify',live:0,u:10207,t:-1,c:0,den:1},
+ {p:'com.android.settings',n:'Settings',live:0,u:1000,t:420,c:3},{p:'org.fdroid.fdroid',n:'F-Droid',live:0,u:10305,t:1500,c:1},
+];
+let FILTER='all',SEL='com.roblox.client',PIN='com.roblox.client',PAUSED=false,SF='all',EXPANDED=false;
+const mods=['integrity-box'];
+const now=()=>new Date().toTimeString().slice(0,8);
+
+function go(v){$$('.nav button').forEach(b=>b.classList.toggle('sel',b.dataset.v===v));$$('.view').forEach(x=>x.classList.toggle('sel',x.id===v));$('.views').scrollTop=0;if(v==='v-app')drawApp();}
+$$('.nav button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.v)));
+$$('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._);t._=setTimeout(()=>t.classList.remove('show'),1500);}
+function rel(t){if(t<0)return '—';if(t<5)return 'now';if(t<60)return t+'s ago';if(t<3600)return Math.floor(t/60)+'m ago';return Math.floor(t/3600)+'h ago';}
+
+/* HOME list */
+function drawApps(){
+  let list=APPS.filter(a=>FILTER==='all'||(FILTER==='dny'?a.den:(!a.den&&!a.live)));
+  list=[...list].sort((a,b)=>(a.t<0?1e9:a.t)-(b.t<0?1e9:b.t));
+  const CAP=EXPANDED?999:14, shown=list.slice(0,CAP), rest=list.length-shown;
+  $('#apps').innerHTML=shown.map(a=>`<div class="arow" data-p="${a.p}"><div class="nm"><span class="pin ${a.p===PIN?'on':''}" data-pin="${a.p}"></span>${a.n}</div><span class="ts">${rel(a.t)}</span><span class="st ${a.den?'dny':a.live?'inj':'idle'}">${a.den?'denied':a.live?'injected':'idle'}</span></div>`).join('')
+    + (rest>0?`<div class="arow more"><div class="nm" style="color:var(--ink3)">Show ${rest} more apps</div><span class="ts"></span><span class="st idle" style="color:var(--accent)">expand</span></div>`:'');
+  $$('#apps .arow[data-p]').forEach(r=>r.addEventListener('click',e=>{if(e.target.dataset.pin)return;SEL=r.dataset.p;go('v-app');}));
+  const more=$('#apps .arow.more'); if(more) more.addEventListener('click',()=>{EXPANDED=true;drawApps();});
+  $$('#apps .pin').forEach(p=>p.addEventListener('click',e=>{e.stopPropagation();PIN=p.dataset.pin===PIN?null:p.dataset.pin;drawApps();drawWatch();}));
+}
+$$('.flt').forEach(f=>f.addEventListener('click',()=>{$$('.flt').forEach(x=>x.classList.remove('on'));f.classList.add('on');FILTER=f.dataset.f;drawApps();}));
+
+/* watch */
+function drawWatch(){const a=APPS.find(x=>x.p===PIN);const c=$('#watchCard');if(!a){c.style.display='none';return;}c.style.display='block';$('#wName').textContent=a.n;}
+$('#unwatch').addEventListener('click',()=>{PIN=null;drawApps();drawWatch();});
+
+/* APP DETAIL */
+function drawApp(){const a=APPS.find(x=>x.p===SEL);$('#aName').textContent=a.n;$('#aPkg').textContent=a.p;$('#aU').textContent='uid '+a.u;
+  $('#aCount').textContent=a.c;$('#aLast').textContent=rel(a.t);
+  $('#aSt').innerHTML=a.den?'<span class="dot bad"></span>denied':a.live?'<span class="dot acc"></span>injected':'<span class="dot idle"></span>idle';
+  $('#aFirst').textContent='00:00:'+String(10+a.c%40).padStart(2,'0');$('#aMods').textContent=a.den?'none (denied)':mods.join(', ');
+  $('#aMaps').textContent=a.den?'0':'3';
+  $('#aPin').textContent=a.p===PIN?'Unpin':'Pin';$('#aDeny').textContent=a.den?'Lift denial':'Deny this app';$('#aDeny').className='btn grow '+(a.den?'':'danger');
+  const act=$('#aAct');act.innerHTML='';for(let i=0;i<36;i++){const b=document.createElement('i');const hit=i>=36-a.c;if(hit){b.style.height=(8+Math.random()*34)+'px';if(a.den)b.className='d';}else{b.style.height='3px';b.style.background='var(--idle)';b.style.opacity='1';}act.appendChild(b);}
+  const log=$('#aLog');log.innerHTML='';for(let i=0;i<Math.min(a.c,6);i++){const d=document.createElement('div');d.innerHTML=`<span class="tm">00:${String(Math.floor(i*1.7)).padStart(2,'0')}:${String(10+i*7).padStart(2,'0')}</span> specialization: <span class="${a.den?'dny':'inj'}">${a.p}</span> (uid ${a.u}): ${a.den?'denied':'modules [integrity-box]'}`;log.appendChild(d);}
+  $('#aMapsCard').style.display='none';}
+$('#aPin').addEventListener('click',()=>{PIN=SEL===PIN?null:SEL;drawApp();drawApps();drawWatch();});
+$('#aDeny').addEventListener('click',()=>{const a=APPS.find(x=>x.p===SEL);a.den=a.den?0:1;drawApp();drawApps();toast(a.den?'Denied — applies on next launch':'Denial lifted — applies on next launch');});
+$('#aInspect').addEventListener('click',()=>{const a=APPS.find(x=>x.p===SEL);const c=$('#aMapsCard');if(c.style.display==='block'){c.style.display='none';return;}if(a.den){toast('Denied — no module maps in this app');return;}c.style.display='block';
+  const rows=[['/system/lib64/libc.so','sys'],['/system/lib64/libart.so','sys'],['/system/lib64/lib427505b5.so','mine'],['/system/lib64/libov4e19b17c.so','mine'],['/system/lib64/libov2a71c9e4.so','mine'],['/system/lib64/libEGL.so','sys'],['/system/lib64/libhwui.so','sys'],['/apex/com.android.art/javalib/core-libart.jar','sys']];
+  $('#aMapList').innerHTML=rows.map(r=>`<div class="m ${r[1]==='mine'?'':'sys'}"><span class="p ${r[1]==='mine'?'mine':''}">${r[0]}</span><span class="f">r-xp 00000000</span></div>`).join('');});
+
+/* ribbons */
+function ribbon(cv){const ctx=cv.getContext('2d');let ticks=[];for(let i=0;i<70;i++){const r=Math.random();ticks.push({k:r<.8?'inj':r<.9?'dny':'sys',t:Date.now()-(70-i)*400});}
+  return{push(){const r=Math.random();ticks.push({k:r<.8?'inj':r<.9?'dny':'sys',t:Date.now()});if(ticks.length>150)ticks.shift();},
+  draw(){const W=cv.width,H=cv.height;ctx.clearRect(0,0,W,H);const n=Date.now(),win=30000,col={inj:'#3FBFA9',dny:'#E5534B',sys:'#5E6E69'};ctx.fillStyle='#1F2927';ctx.fillRect(0,H-10,W,1);ticks.forEach(tk=>{const age=n-tk.t;if(age>win)return;const x=W-(age/win)*W,h=tk.k==='sys'?10:tk.k==='dny'?22:30;ctx.fillStyle=col[tk.k];ctx.globalAlpha=Math.max(.25,1-age/win);ctx.fillRect(x,H-10-h,3,h);});ctx.globalAlpha=1;}};}
+const R=ribbon($('#ribbon')),W=ribbon($('#wMini'));
+setInterval(()=>{if(!PAUSED){if(Math.random()<.5)R.push();R.draw();if(Math.random()<.7)W.push();W.draw();}},380);
+
+/* trace */
+const term=$('#term');function beat(){const e=$('#hb');e.classList.remove('beat');void e.offsetWidth;e.classList.add('beat');}
+function addLine(){const a=APPS[Math.floor(Math.random()*APPS.length)];const l=document.createElement('div');l.className='enter';l.dataset.f=a.den?'dny':'inj';l.innerHTML=`<span class="tm">${now()}</span> specialization: <span class="${a.den?'dny':'inj'}">${a.p}</span> (uid ${a.u}): ${a.den?'denied':'modules [integrity-box]'}`;term.appendChild(l);while(term.children.length>50)term.removeChild(term.firstChild);applyF();term.scrollTop=term.scrollHeight;beat();$('#cnt').textContent=term.children.length+' lines';}
+function applyF(){[...term.children].forEach(el=>el.style.display=(SF==='all'||el.dataset.f===SF)?'':'none');}
+setInterval(()=>{if(!PAUSED&&Math.random()<.55)addLine();},1000);
+$$('#chips .chip').forEach(c=>c.addEventListener('click',()=>{$$('#chips .chip').forEach(x=>x.classList.remove('sel'));c.classList.add('sel');SF=c.dataset.f;applyF();}));
+$('#pause').addEventListener('click',e=>{PAUSED=!PAUSED;e.target.textContent=PAUSED?'Resume':'Pause';e.target.classList.toggle('on',!PAUSED);});
+$('#clear').addEventListener('click',()=>{term.innerHTML='';$('#cnt').textContent='0 lines';toast('Trace cleared');});
+$('#copy').addEventListener('click',e=>{e.target.textContent='Copied';setTimeout(()=>e.target.textContent='Copy diagnostics',1200);toast('Diagnostics copied');});
+$('#restart').addEventListener('click',()=>toast('Restart requested — confirm dialog would open'));
+
+/* modules */
+const MODS=[['Integrity Box','ok','ok',148],['Tricky Store','ok','no',148],['helloworld','ok','ok',2],['example-broken','bad','bad',0]];
+$('#mx').innerHTML=MODS.map(m=>`<tr><td>${m[0]}</td><td class="c"><span class="cell ${m[1]}">${m[1]==='ok'?'ld':m[1]==='bad'?'dl':'—'}</span></td><td class="c"><span class="cell ${m[2]}">${m[2]==='ok'?'ld':m[2]==='bad'?'dl':'—'}</span></td><td class="c mono" style="color:var(--ink3)">${m[3]}</td></tr>`).join('');
+$$('#mx .cell.bad').forEach(c=>c.addEventListener('click',()=>{const a=$('#autopsy');a.style.display='block';a.innerHTML=`<span class="k">example-broken · arm64</span>\n<span class="e">dlopen failed</span>: library "libexample.so" not found\n<span class="k">searched</span>: /system/lib64/ov9c31b7f2.so · module zygisk dir\n<span class="k">reason</span>: 32-bit only module on a 64-bit-only app`;}));
+$('#test').addEventListener('click',()=>{const ck=$('#selftest');ck.innerHTML='';[['ok','zygote64 injected','loader mapped, daemon running'],['ok','zygote32 injected','loader mapped, daemon running'],['ok','overlay consumed','unmounted at 00:31.4'],['ok','susfs','1.5.3+ present'],['wr','example-broken','dlopen failed, both bitnesses']].forEach((it,i)=>setTimeout(()=>{const d=document.createElement('div');d.className='i';d.innerHTML=`<span class="m ${it[0]}">${it[0]==='ok'?'✓':'!'}</span><span class="lab"><b>${it[1]}</b><span>${it[2]}</span></span>`;ck.appendChild(d);},i*260));});
+
+/* more */
+function drawDeny(){$('#deny').innerHTML=APPS.map(a=>`<span class="dchip ${a.den?'denied':''}" data-p="${a.p}">${a.n}</span>`).join('');$$('#deny .dchip').forEach(el=>el.addEventListener('click',()=>{const a=APPS.find(x=>x.p===el.dataset.p);a.den=a.den?0:1;drawDeny();drawApps();}));}
+$$('[data-preset]').forEach(b=>b.addEventListener('click',()=>toast('Preset applied · 3 apps denied')));
+
+/* tick recency */
+setInterval(()=>{APPS.forEach(a=>{if(a.t>=0)a.t+=1;});if(Math.random()<.4){const a=APPS[Math.floor(Math.random()*6)];a.t=0;a.c++;}if(document.querySelector('#v-home.sel'))drawApps();},1000);
+
+drawApps();drawWatch();drawDeny();R.draw();W.draw();for(let i=0;i<14;i++)addLine();
+</script>
+</body>
+</html>
