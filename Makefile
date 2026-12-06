@@ -14,10 +14,10 @@ ZKSU_VERSION = 1.0
 ZIP_NAME = $(MODULE_NAME)-$(VER_NAME)-$(VER_CODE)-$(COMMIT_HASH)-$(BUILD_TYPE).zip
 ZIP_FILE = $(ZIP_DIR)/$(ZIP_NAME)
 
-# Payload staging (payload/ inside the module zip): the asset names are keyed
-# by bitness (32/64 suffixes, lib/ + lib64/ loader subdirs), so exactly one
-# ABI per bitness is staged — the arm pair by default; override for an
-# x86-family payload: make release PAYLOAD_ABIS="x86_64 x86".
+# Payload staging (payload/ inside the module zip): the payload file names
+# are keyed by bitness (32/64 suffixes, lib/ + lib64/ loader subdirs), so
+# exactly one ABI per bitness is staged — the arm pair by default; override
+# for an x86-family payload: make release PAYLOAD_ABIS="x86_64 x86".
 PAYLOAD_ABIS ?= arm64-v8a armeabi-v7a
 
 ifeq ($(TERMUX_VERSION),)
@@ -39,7 +39,8 @@ LOADER_INPUTS = common.mk $(IDENTITY_MK) loader/Makefile \
 ZYGISKD_INPUTS = common.mk $(IDENTITY_MK) zygiskd/Makefile \
         $(shell find zygiskd/src -type f | sort)
 
-MODULE_INPUTS = scripts/sign.py scripts/stage_payload.sh \
+MODULE_INPUTS = scripts/sign.py scripts/stage_payload.sh scripts/render_module.sh \
+        module/identity.env \
         $(shell find module/src -type f | sort) \
         $(shell find webroot -type f | sort) \
         $(wildcard module/private_key module/public_key)
@@ -122,7 +123,7 @@ $(MODULE_DONE): $(LOADER_DONE) $(ZYGISKD_DONE) $(BUILD_DIR)/identity.mk $(MODULE
 	@echo "Copying binaries..."
 # INFO: The staged bin/ + lib/ trees feed scripts/stage_payload.sh (payload/
 #         below is copied out of them) and the machikado signatures
-#         (scripts/sign.py read them from the staging dir); the distributed
+#         (scripts/sign.py reads them from the staging dir); the distributed
 #         zip EXCLUDES both trees and ships the runtime payload as payload/
 #         inside the module zip instead.
 	@ID_DAEMON_BIN=$$(sed -n 's/^ID_DAEMON_BIN := //p' $(BUILD_DIR)/identity.mk);  \
@@ -164,10 +165,12 @@ $(ZIP_FILE): $(MODULE_DONE)
 
 	@echo "Creating ZIP file..."
 # INFO: Excluded from the distributed zip: the staged bin/ + lib/ trees
-#         (inputs to stage_payload.sh, not shipped), the machikado signature
-#         files, and the '*.sha256' sidecars the signer writes beside every
-#         staged payload file — payload/ is verified through its own
-#         identity.props, so payload sidecars must not ship.
+#         (inputs to stage_payload.sh AND to the machikado signatures
+#         scripts/sign.py computes from the staging dir: they are signed, not
+#         shipped), the machikado signature files, and the '*.sha256' sidecars
+#         the signer writes beside every staged payload file — payload/ is
+#         verified through its own identity.props, so payload sidecars must
+#         not ship.
 	@cd $(MODULE_OUT) && zip -r9 $@ . -x '*.DS_Store' 'bin/*' 'lib/*' 'machikado.*' 'payload/*.sha256' > /dev/null
 
 installKsu: build
