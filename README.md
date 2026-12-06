@@ -80,7 +80,7 @@ webroot, and `payload/` — the payload persists there under its per-build
 names, while everything that executes or gets mapped lives on tmpfs.
 
 ```
-flash zip → boot → stage payload from module dir → sha256 gate → tmpfs → overlay /system/lib → ptrace init → inject zygote
+flash zip → boot → verify payload in the module dir (sha256 + id) → stage to tmpfs → exec monitor → ptrace init → mount transient overlay on /system/lib{,64} → inject zygote → unmount overlay
 ```
 
 ## 🎭 Per-build identity
@@ -105,20 +105,29 @@ sequenceDiagram
     participant P as Module dir payload/ (/data/adb/modules/(id)/payload/)
     participant RT as /dev/(id)/ (tmpfs)
     participant O as overlayfs /system/lib{,64}
-    participant M as Monitor (injected zygote)
+    participant M as Monitor (ptracer, exec'd from tmpfs)
 
     K->>S: run module boot script
     S->>P: read payload/identity.props (id + per-file sha256)
     S->>S: verify sha256 of every payload file in place
     S->>S: verify id= matches rendered module id
     Note over S: any mismatch → exit 0 (fail-safe: no injection)
-    S->>RT: stage ovl/lib{,64}/ (loader + third-party libs, neutral names)
-    S->>O: mount -t overlay (lower=real /system/lib, upper=staged)
+    S->>RT: copy payload binaries into bin/, loaders into ovl/lib{,64}/ (listed files only)
+    S->>RT: stage third-party libs into ovl/lib{,64}/ (neutral names); perms, labels, workdirs
     S->>M: exec bin/(ptracer) monitor (fd-backed, neutral names)
-    M->>M: ptrace-seize init, wait for zygote exec
-    M->>M: inject loader + daemon into zygote
+    M->>M: ptrace-seize init
+    M->>O: mount -t overlay (lower=real /system/lib, upper=staged)
+    M->>M: wait for zygote exec, inject loader + daemon into zygote
     Note over M: loader mapped from /system/lib64/(lib)
+    M->>O: unmount once every injected zygote has consumed the overlay
 ```
+
+The stub never mounts anything. The monitor mounts the transient
+`/system/lib{,64}` overlays itself (`loader/src/ptracer/overlay_mount.c`)
+once it has claimed init and before any zygote can start, and unmounts them
+as soon as every injected zygote has consumed the overlay (30 s after the
+last injection at the latest). The shell only stages the uppers, perms,
+labels, and workdirs, so after boot settles `/proc/mounts` shows no overlay.
 
 After injection, every app forked from the zygote carries the loader and the
 module libraries — mapped file-backed from `/system/lib64/` paths, full RELRO,
@@ -184,6 +193,9 @@ make identity                  # mint this build's random identity
 make release                   # the module zip alone, payload included
 ```
 
+`make identity` has to come first: `common.mk` reads `build/identity.mk` at
+parse time, so it must exist before `make` starts on any real build goal.
+
 One artifact per build: the zip carries the runtime payload, so nothing has
 to be built, paired, or installed alongside it.
 
@@ -209,7 +221,7 @@ recorded, and tracked in [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md):
 | `TracerPid` of init | the ptrace-on-init architecture itself |
 | `dl_iterate_phdr` | nothing — the loader is invisible to the solist (by design, see phase-3 spike) |
 | Unknown-system-lib heuristic | opaque names; the mapping is dictionary-invertible |
-| `/proc/mounts` | the overlay entry, whose upperdir leaks the runtime dir name |
+| `/proc/mounts` | the transient overlay entry while boot settles (its upperdir leaks the runtime dir name); none once every injected zygote has consumed it |
 | Package visibility | nothing of this module — it ships no app; only the (hidden) root manager |
 
 ## 📚 Documentation
